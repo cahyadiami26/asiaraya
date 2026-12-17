@@ -125,7 +125,7 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
         <td class="k">BPJS Kesehatan</td><td class="mono"><?= e($item['bpjs_kesehatan_no'] ?: '-') ?></td>
     </tr>
     <tr>
-        <td class="k">Periode</td><td><?= tanggal($item['start_date']) ?> – <?= tanggal($item['end_date']) ?></td>
+        <td class="k">Periode</td><td><?= e($periodLabel) ?></td>
         <td class="k">Status</td><td><?= e(\App\Models\PayrollModel::STATUSES[(string) $item['period_status']] ?? $item['period_status']) ?></td>
     </tr>
 </table>
