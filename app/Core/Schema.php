@@ -252,13 +252,22 @@ final class Schema
     /* ---------------------------------------------------------------------
      | Demo dataset
      |---------------------------------------------------------------------*/
+    /**
+     * Load demo data. Normal installs skip existing employees; `$fresh` is
+     * reserved for controlled preview rebuilds on a known-empty database.
+     */
     public static function seed(bool $fresh = false): array
     {
-        $log = [];
-        if (!$fresh && (int) Database::value('SELECT COUNT(*) FROM employees') > 0) {
-            return ['Data demo sudah ada - seeding dilewati.'];
+        $employeeCount = Database::tableExists('employees')
+            ? (int) Database::value('SELECT COUNT(*) FROM employees', [], 0)
+            : 0;
+        if (!$fresh && $employeeCount > 0) {
+            return [
+                'Data karyawan sudah ada (' . $employeeCount . ' baris) - seeding demo dilewati untuk mencegah duplikasi.',
+            ];
         }
         $seed = require BASE_PATH . '/database/seed.php';
-        return array_merge($log, $seed());
+        // Atomic seeding prevents a failed import from leaving a partial demo set.
+        return Database::transaction(static fn (): array => $seed());
     }
 }

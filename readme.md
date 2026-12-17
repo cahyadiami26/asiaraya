@@ -97,6 +97,8 @@ chmod -R 775 storage app/config
 ```
 
 5. Buka `https://domain-anda/install.php`, isi kredensial MySQL, jalankan instalasi.
+   Installer melewati data demo bila tabel karyawan sudah berisi data untuk mencegah
+   duplikasi. Gunakan seeding installer **atau** impor `database/demo-data.sql`, jangan keduanya.
    Atau salin `app/config/env.example.php` → `app/config/env.php` lalu import skema:
 
 ```bash
