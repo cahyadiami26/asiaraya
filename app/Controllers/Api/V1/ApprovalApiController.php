@@ -151,7 +151,7 @@ final class ApprovalApiController extends ApiController
     /** Hanya atasan langsung (punya bawahan) dan HR yang boleh membuka inbox. */
     private function assertCanApprove(): void
     {
-        if (in_array((string) $this->user['role'], ['HR', 'FIN'], true)) {
+        if (in_array((string) $this->user['role'], ['HR', 'ADMIN', 'FIN'], true)) {
             return;
         }
 
@@ -244,7 +244,7 @@ final class ApprovalApiController extends ApiController
 
     private function claimFilters(): array
     {
-        if (in_array((string) $this->user['role'], ['HR', 'FIN'], true)) {
+        if (in_array((string) $this->user['role'], ['HR', 'ADMIN', 'FIN'], true)) {
             // Kotak masuk HR/Finance: jangan tampilkan klaim sendiri maupun
             // klaim rekan HR/Finance yang masih menunggu atasan langsung.
             return [

@@ -175,7 +175,7 @@ final class AnnouncementController extends Controller
             'categories' => AnnouncementModel::CATEGORIES,
             'audiences'  => AnnouncementModel::AUDIENCES,
             'targets'    => $this->targets(),
-            'roles'      => ['HR' => 'HR Administrator', 'FIN' => 'Finance', 'KARYAWAN' => 'Karyawan'],
+            'roles'      => ['HR' => 'HR Administrator', 'ADMIN' => 'Administrator', 'FIN' => 'Finance', 'KARYAWAN' => 'Karyawan'],
             'statuses'   => AnnouncementModel::STATUSES,
         ] + $this->withInput());
     }
@@ -196,7 +196,7 @@ final class AnnouncementController extends Controller
             'categories' => AnnouncementModel::CATEGORIES,
             'audiences'  => AnnouncementModel::AUDIENCES,
             'targets'    => $this->targets((int) $item['id']),
-            'roles'      => ['HR' => 'HR Administrator', 'FIN' => 'Finance', 'KARYAWAN' => 'Karyawan'],
+            'roles'      => ['HR' => 'HR Administrator', 'ADMIN' => 'Administrator', 'FIN' => 'Finance', 'KARYAWAN' => 'Karyawan'],
             'statuses'   => AnnouncementModel::STATUSES,
         ] + $this->withInput());
     }

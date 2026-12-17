@@ -446,12 +446,12 @@ final class Nav
             }
             $items = [];
             foreach ($group['items'] as $item) {
-                if (!in_array($role, $item['roles'], true)) {
+                if (!Auth::roleMatches($role, $item['roles'])) {
                     continue;
                 }
                 // Menu persetujuan tim hanya untuk atasan yang benar-benar punya bawahan;
                 // HR tetap melihat semua menu operasional yang menjadi tugasnya.
-                if (!empty($item['requires_reports']) && $role !== 'HR' && !Auth::hasReports((int) $user['id'])) {
+                if (!empty($item['requires_reports']) && !Auth::isHrRole($role) && !Auth::hasReports((int) $user['id'])) {
                     continue;
                 }
                 if (in_array(self::itemKey($item), $hiddenItems, true)) {

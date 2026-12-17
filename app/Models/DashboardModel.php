@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Settings;
 
@@ -669,7 +670,7 @@ final class DashboardModel
     {
         $role = (string) ($user['role'] ?? '');
         $selfId = (int) ($user['id'] ?? 0);
-        $staff = in_array($role, ['HR', 'FIN'], true);
+        $staff = in_array($role, ['HR', 'ADMIN', 'FIN'], true);
 
         // Badge antrean perusahaan hanya untuk HR/Finance. Karyawan biasa
         // melihat jumlah pengajuan miliknya sendiri agar tidak menampilkan
@@ -679,7 +680,7 @@ final class DashboardModel
         // perusahaan — halaman yang dibukanya hanya berisi bawahan langsung,
         // jadi badge-nya ikut dibatasi ke tim sendiri (kalau tidak, angka badge
         // tidak cocok dengan daftar di halaman "Persetujuan Tim").
-        if ($role === 'HR') {
+        if (Auth::isHrRole($role)) {
             $counts = $this->pendingApprovals()['counts'];
         } elseif ($role === 'FIN' || ($selfId > 0 && (int) Database::value(
             "SELECT COUNT(*) FROM employees WHERE direct_manager_id = ? AND flag = 'ACTIVE'",

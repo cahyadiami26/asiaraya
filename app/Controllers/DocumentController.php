@@ -207,7 +207,7 @@ final class DocumentController extends Controller
         Audit::log('document.upload_self', 'employee_document', $id, ['type' => $data['doc_type']]);
 
         // Beri tahu HR bahwa ada dokumen baru menunggu verifikasi.
-        foreach (Database::all("SELECT id FROM employees WHERE role = 'HR' AND flag = 'ACTIVE'") as $hr) {
+        foreach (Database::all("SELECT id FROM employees WHERE role IN ('HR','ADMIN') AND flag = 'ACTIVE'") as $hr) {
             try {
                 Database::insert('notifications', [
                     'employee_id' => (int) $hr['id'],

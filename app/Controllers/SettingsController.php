@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Audit;
+use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Mailer;
@@ -29,6 +30,11 @@ final class SettingsController extends Controller
     public function index(): void
     {
         $tab = (string) ($_GET['tab'] ?? 'payroll');
+        $isHrAdministrator = Auth::isHrAdministrator();
+        if ($tab === 'menu' && !$isHrAdministrator) {
+            $this->abort(403, 'Hanya HR Administrator yang dapat mengatur Menu Navigasi.');
+        }
+
         $tabs = [
             'payroll'     => 'Payroll',
             'pph'         => 'PPh 21',
@@ -36,8 +42,10 @@ final class SettingsController extends Controller
             'integration' => 'Integrasi & Login',
             'email'       => 'Email',
             'advanced'    => 'Laporan & Audit',
-            'menu'        => 'Menu Navigasi',
         ];
+        if ($isHrAdministrator) {
+            $tabs['menu'] = 'Menu Navigasi';
+        }
         if (!isset($tabs[$tab])) {
             $tab = 'payroll';
         }
@@ -284,6 +292,10 @@ final class SettingsController extends Controller
      */
     public function saveMenu(): void
     {
+        if (!Auth::isHrAdministrator()) {
+            $this->abort(403, 'Hanya HR Administrator yang dapat mengatur Menu Navigasi.');
+        }
+
         $catalog = Nav::catalog();
         $groupKeys = [];
         $itemKeys = [];

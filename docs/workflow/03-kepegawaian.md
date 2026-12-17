@@ -8,7 +8,7 @@
 * CRUD karyawan: identitas, kontak, penempatan (unit/departemen/jabatan), gaji
   pokok, status kepegawaian, data bank/pajak/BPJS, atasan langsung, foto.
 * **ID karyawan otomatis** mengikuti format organisasi (dapat diubah manual).
-* Akun login: role (`HR`/`FIN`/`KARYAWAN`), username, kata sandi awal.
+* Akun login: role (`HR`/`ADMIN`/`FIN`/`KARYAWAN`), username, kata sandi awal.
 * **Kontrak**: tanggal mulai/berakhir, penanda kontrak akan berakhir (H-45),
   status otomatis `EXPIRED` saat kontrak lewat.
 * **Resign**: menonaktifkan akun dan mencatat tanggal/alasan.
@@ -85,7 +85,7 @@ Untuk proses serah terima lengkap (aset, clearance, BAST), gunakan modul
 | `flag` | `ACTIVE` | Karyawan aktif (default) |
 | | `RESIGN` | Berhenti / dinonaktifkan HR |
 | | `EXPIRED` | Kontrak berakhir otomatis |
-| `role` | `HR`, `FIN`, `KARYAWAN` | Menentukan menu & hak akses |
+| `role` | `HR`, `ADMIN`, `FIN`, `KARYAWAN` | Menentukan menu & hak akses; ADMIN setara akses HR kecuali pengaturan Menu Navigasi |
 | `employment_status` | `PKWTT`, `PKWTT (Probation)`, `PKWT`, `PKWT (Harian)`, `Magang`, `Outsourcing` | Jenis hubungan kerja |
 | `contract_end` | tanggal | Kontrak berjangka wajib memiliki tanggal akhir |
 

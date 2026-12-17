@@ -33,7 +33,7 @@ final class LeaveController extends Controller
     public function index(): void
     {
         $user = $this->employee() ?? [];
-        $isHr = ($user['role'] ?? '') === 'HR';
+        $isHr = Auth::isHrRole((string) ($user['role'] ?? ''));
 
         // Karyawan tanpa bawahan langsung tidak boleh membuka kotak persetujuan
         // tim — mereka diarahkan ke halaman cuti pribadi (status pengajuan sendiri).

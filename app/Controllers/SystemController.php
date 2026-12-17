@@ -12,8 +12,8 @@ use App\Core\Validator;
 use App\Models\SystemModel;
 
 /**
- * Reset sistem (HR) — membersihkan seluruh data ujicoba dan menyisakan akun
- * administrator yang sedang login.
+ * Reset sistem (HR Administrator/Administrator) — membersihkan seluruh data
+ * ujicoba dan menyisakan akun yang sedang login.
  */
 final class SystemController extends Controller
 {
@@ -84,7 +84,8 @@ final class SystemController extends Controller
 
         // Setelah data dihapus, pastikan sesi tetap menunjuk akun yang masih ada.
         Database::update('employees', [
-            'role'               => 'HR',
+            // Reset tidak boleh mengubah role Administrator menjadi HR.
+            'role'               => (string) ($adminRow['role'] ?? 'HR'),
             'flag'               => 'ACTIVE',
             'employment_status'  => (string) ($adminRow['employment_status'] ?: 'PKWTT'),
             'updated_at'         => date('Y-m-d H:i:s'),

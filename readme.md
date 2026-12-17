@@ -17,7 +17,7 @@ dengan slip gaji ber-QR.
 
 | Batch | Cakupan | Status |
 |-------|---------|--------|
-| **1** | Fondasi: autentikasi (username/password + Google), RBAC (HR/FIN/Karyawan), layout & design system, dashboard HR / Finance / Karyawan, profil, pencarian, notifikasi, mesin approval 2 tahap, installer | ✅ selesai |
+| **1** | Fondasi: autentikasi (username/password + Google), RBAC (HR Administrator/Administrator/FIN/Karyawan), layout & design system, dashboard HR / Finance / Karyawan, profil, pencarian, notifikasi, mesin approval 2 tahap, installer | ✅ selesai |
 | **2** | Pengaturan perusahaan, unit organisasi (business unit, departemen, posisi, logo), format ID karyawan otomatis, direktori & CRUD karyawan (kontrak, foto, resign) | ✅ selesai |
 | **3** | Shift & jadwal kerja, penjadwalan per unit/departemen/karyawan (matriks harian), pengajuan & approval perubahan jadwal 2 tahap | ✅ selesai |
 | **4** | Presensi PWA (GPS geofence + selfie ber-cap waktu), live monitoring, presensi harian, rekap bulanan + export CSV, pengaturan toleransi/denda/alpha | ✅ selesai |
@@ -51,8 +51,9 @@ dengan slip gaji ber-QR.
 | **21.9** | Perbaikan **dashboard karyawan**: tabel *Riwayat Presensi* kini menampilkan **minggu berjalan** (Senin–Minggu) dengan tujuh baris tetap — shift terjadwal, jam masuk/keluar, durasi kerja, dan status per hari, baris hari ini disorot, plus ringkasan hadir/terlambat/cuti/alpha/jam kerja minggu tersebut. Hari tanpa baris presensi ditandai “Belum tercatat” (bukan alpha) | ✅ selesai |
 | **21.10** | **Perbaikan data karyawan di aplikasi Android**: endpoint profil kini menerima alias path (`/api/v1/me`, `/api/v1/profile`), menyertakan blok datar `employee` (bentuk sama dengan `login`/`auth/me`), dan `/auth/me` membawa data kepegawaian lengkap (nama panggilan, status, kontrak, masa kerja, data pribadi, organisasi, atasan + email/jabatan) sehingga layar *Data Karyawan* terisi walau hanya memanggil satu endpoint. Header `Authorization` juga dibaca dari `REDIRECT_HTTP_AUTHORIZATION` (Apache/mod_rewrite) | ✅ selesai |
 | **21.11** | **Perbaikan kepala slip gaji**: kop PDF, halaman detail, halaman verifikasi QR, dan PDF dari aplikasi Android kini mencetak **nama perusahaan** (badan hukum dari tabel `companies` unit karyawan, cadangan pengaturan `company_*`) dan **unit bisnis tempat karyawan terdaftar** (`employees.business_unit_id`) — sebelumnya unit diambil dari periode payroll sehingga bisa salah bila karyawan dipindahkan unit. Unit periode tetap ditampilkan sebagai keterangan bila berbeda | ✅ selesai |
+| **21.12** | **Role Administrator** berada di bawah HR Administrator dan mewarisi hak operasional serta persetujuan HR (termasuk API, antrean approvals, dashboard, dan menu HR); khusus **Menu Navigasi** hanya dapat dilihat/diatur oleh HR Administrator, dengan proteksi juga pada akses URL dan POST langsung | ✅ selesai |
 
-Seluruh dua puluh satu batch (plus penyempurnaan 17.1, 20.1, 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9, 21.10 & 21.11) sudah aktif — tidak ada lagi tautan mati atau menu
+Seluruh dua puluh satu batch (plus penyempurnaan 17.1, 20.1, 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9, 21.10, 21.11 & 21.12) sudah aktif — tidak ada lagi tautan mati atau menu
 "Segera". Skema database dipasang sejak batch 1 sehingga setiap batch baru
 cukup menambah query, rute, dan tampilan; penambahan tabel baru mengikuti
 migrasi otomatis bernomor versi (`Schema::VERSION`).
@@ -209,14 +210,15 @@ cp database/demo-preview.sqlite storage/database.sqlite
   shift hari ini, dan riwayat pengajuan.
 * Pengajuan: shift pengganti, rentang tanggal, alasan. Satu karyawan hanya boleh
   memiliki satu pengajuan berjalan; tanggal lampau ditolak.
-* Alur approval: **atasan langsung** (`PENDING → MANAGER_APPROVED`) → **HR**
+* Alur approval: **atasan langsung** (`PENDING → MANAGER_APPROVED`) → **HR Administrator/Administrator**
   (`→ APPROVED`). Hanya persetujuan final yang mengubah tabel `schedules`, dan
   hanya pada rentang yang diminta.
 * Setiap keputusan mengirim notifikasi ke karyawan; penolakan tidak mengubah jadwal.
-* **Pengajuan oleh HR sendiri** selalu **selesai di atasan langsung**: tahap HR
-  hanya bisa diputus pemohon sendiri, sehingga dilewati berapa pun jumlah akun
-  HR. HR lain tidak boleh melompati tahap atasan pada pengajuan rekan HR, dan
-  pengajuan ditolak saat dibuat bila tidak ada approver sama sekali.
+* **Pengajuan oleh HR Administrator/Administrator** selalu **selesai di atasan
+  langsung**: tahap final dilewati agar pemohon tidak menyetujui pengajuannya
+  sendiri. Approver final lain tidak boleh melompati tahap atasan pada pengajuan
+  rekan HR Administrator/Administrator, dan pengajuan ditolak saat dibuat bila
+  tidak ada approver sama sekali.
 
 ---
 
@@ -364,23 +366,24 @@ halaman lembur, dan payroll selalu konsisten.
   tidak menghapus pemakaian.
 
 ### Manajemen Cuti (`/leave`)
-* KPI: menunggu atasan, menunggu HR, hari cuti disetujui, saldo terpakai.
+* KPI: menunggu atasan, menunggu HR Administrator/Administrator, hari cuti disetujui, saldo terpakai.
 * Grafik hari cuti per jenis + daftar cuti berjalan (disetujui, tanggal ≥ hari ini).
 * Antrean pengajuan dengan tab status, filter jenis/unit/departemen/year/pencarian,
-  tombol **Setujui/Tolak** (atasan pada tahap 1, HR pada tahap final), lampiran yang bisa
-  dibuka, pembatalan oleh HR (saldo dikembalikan otomatis), dan **Export CSV** per tahun.
+  tombol **Setujui/Tolak** (atasan pada tahap 1, HR Administrator/Administrator pada tahap final),
+  lampiran yang bisa dibuka, pembatalan oleh HR Administrator/Administrator (saldo
+  dikembalikan otomatis), dan **Export CSV** per tahun.
 * **Atasan langsung** membuka halaman yang sama dan hanya melihat pengajuan anggota timnya
   (blok KPI/filter HR disembunyikan); pengajuan milik sendiri tidak dapat diputus sendiri.
-* **Pengajuan oleh HR sendiri** berhenti di atasan langsung: persetujuan
-  atasan menjadi final (`APPROVED`, `hr_id` kosong, audit `final_by: MANAGER`)
-  dan saldo cuti langsung terpotong, tanpa menunggu HR lain.
+* **Pengajuan oleh HR Administrator/Administrator** berhenti di atasan langsung:
+  persetujuan atasan menjadi final (`APPROVED`, `hr_id` kosong, audit `final_by: MANAGER`)
+  dan saldo cuti langsung terpotong, tanpa menunggu approver final lain.
 
 ### Cuti Saya (`/me/leave`)
 * Kartu saldo per jenis (sisa, jatah, terpakai, carry) + ringkasan tahun.
 * Formulir pengajuan dengan **perhitungan hari kerja & validasi real-time** di browser
   (batas per pengajuan, minimal pemberitahuan, sisa saldo) yang tetap divalidasi ulang di
   server; unggah lampiran PDF/JPG/PNG (maks 5 MB) untuk jenis yang mewajibkannya.
-* Riwayat 40 pengajuan terakhir dengan progres atasan → HR, lampiran, dan pembatalan
+* Riwayat 40 pengajuan terakhir dengan progres atasan → HR Administrator/Administrator, lampiran, dan pembatalan
   mandiri selama masih `PENDING`.
 
 ### Efek persetujuan (integrasi lintas modul)
@@ -1603,23 +1606,24 @@ yang login**:
 
 * **Atasan langsung** (`employees.direct_manager_id`) melihat pengajuan timnya
   pada tahap `PENDING`.
-* **HR** melihat semua `PENDING` dan `MANAGER_APPROVED` (cuti, lembur, jadwal,
-  klaim) — tahap final — kecuali pengajuan rekan HR yang masih menunggu atasan.
+* **HR Administrator/Administrator** melihat semua `PENDING` dan `MANAGER_APPROVED`
+  (cuti, lembur, jadwal, klaim) — tahap final — kecuali pengajuan sesama approver final
+  yang masih menunggu atasan.
 * **Finance** melihat klaim yang menunggu keputusan akhir.
 * Pengajuan sendiri **tidak pernah** muncul di kotak masuk pengguna.
 
 `POST /approvals/{leave|overtime|schedule|claim}/{id}/decide` dengan
 `{"decision":"APPROVED|REJECTED","note":"…"}` menjalankan **`ApprovalEngine`**
-yang sama dengan halaman web: atasan → `MANAGER_APPROVED`, HR → `APPROVED`
-final, penolakan mengakhiri pengajuan. Efek samping ikut berjalan (saldo cuti
+yang sama dengan halaman web: atasan → `MANAGER_APPROVED`, HR Administrator/Administrator
+→ `APPROVED` final, penolakan mengakhiri pengajuan. Efek samping ikut berjalan (saldo cuti
 dipotong, presensi ditandai `LEAVE`, shift ditulis ulang, kompensasi lembur
 dihitung, notifikasi + audit `approval.MANAGER`/`approval.HR`). Pengguna tidak
 bisa memutus pengajuannya sendiri.
 
 Respons `decide` memuat `stage` (`MANAGER`/`HR`/`FINAL`) dan `final` (boolean).
-Untuk pengajuan milik HR (atau HR/Finance pada klaim), `stage` tetap
-`MANAGER` tetapi `final: true` karena keputusan atasan langsung sudah
-mengakhiri pengajuan.
+Untuk pengajuan milik HR Administrator/Administrator (atau HR Administrator/Administrator/Finance
+pada klaim), `stage` tetap `MANAGER` tetapi `final: true` karena keputusan atasan
+langsung sudah mengakhiri pengajuan.
 
 ### Skema & data demo
 
@@ -2093,59 +2097,62 @@ storage/                 # logs, cache, uploads, database preview
 
 ## 4. Matriks hak akses
 
-| Modul | HR | FIN | Karyawan |
-|-------|----|-----|----------|
-| Data karyawan (CRUD, kontrak, foto, resign, ID otomatis mengikuti format unit/departemen) | ✅ | – | baca (diri sendiri) |
-| Unit organisasi (unit/departemen/posisi), format ID, pengaturan perusahaan | ✅ | – | – |
-| Shift & jadwal (master shift, matriks penjadwalan) | ✅ | – | lihat jadwal sendiri |
-| Approval perubahan jadwal | ✅ | – | pengajuan sendiri (status di Jadwal Saya) + persetujuan atasan langsung |
-| Presensi (live monitoring, harian, rekap, pengaturan termasuk denda progresif) | ✅ | – | presensi diri (PWA) |
-| Lembur (approval, setting, terjadwal) | ✅ semua | – | pengajuan & status sendiri; persetujuan tim bila jadi atasan langsung |
-| Cuti (approval, jenis & jatah) | ✅ semua | – | pengajuan & status sendiri; persetujuan tim bila jadi atasan langsung |
-| Komponen gaji & pengaturan payroll/BPJS | ✅ | – | – |
-| Payroll & slip gaji | ✅ proses & kirim | ✅ setujui periode (*Persetujuan Payroll*), bayar (PAID), cetak | slip sendiri |
-| Klaim & reimbursement | ✅ semua + kategori | ✅ setujui & bayar | ajukan & pantau sendiri |
-| Pengumuman | ✅ tulis, terbitkan, arsipkan, target berlapis (unit/departemen/jabatan/peran/karyawan) | baca (sesuai audiens) | baca (sesuai audiens) |
-| Notifikasi in-app | ✅ inbox + lonceng | ✅ inbox + lonceng | ✅ inbox + lonceng |
-| Layanan mandiri (profil, presensi, jadwal, lembur, cuti, klaim, slip, dokumen, riwayat jabatan, bukti potong) | ✅ grup *Layanan Mandiri* | ✅ grup *Layanan Mandiri* | ✅ grup *Portal Karyawan* |
-| Penilaian kinerja | ✅ periode, indikator, kalibrasi & final | – | self assessment, lihat hasil sendiri |
-| Pelatihan & sertifikasi | ✅ katalog, sesi, nominasi, presensi, sertifikat | – | daftar pelatihan, riwayat & sertifikat sendiri |
-| Rekrutmen & onboarding | ✅ lowongan, pipeline, pelamar, konversi karyawan | – | – |
-| Offboarding & exit | ✅ pengajuan, persetujuan, checklist serah terima, exit interview | lihat proses + selesaikan item keuangan | ajukan pengunduran diri, umpan balik, setujui tim |
-| Register aset & BAST | ✅ register aset, status pengembalian, terbitkan BAST | baca BAST | unduh BAST sendiri |
-| Reset sistem | ✅ bersihkan data uji (akun admin dipertahankan) | – | – |
-| Laporan | ✅ | ✅ | – |
-| Log aktivitas | ✅ | – | – |
-| Email & penjadwal (SMTP, antrean email, cron job) | ✅ | – | – |
-| Dokumen karyawan (arsip KTP/NPWP/ijazah/kontrak/sertifikat, verifikasi, unduh) | ✅ semua dokumen | – | unggah & unduh dokumen sendiri (non-rahasia) |
-| Riwayat jabatan & mutasi | ✅ catat, ubah data karyawan otomatis | – | lihat linimasa sendiri |
-| PPh 21 & bukti potong 1721-A1 | ✅ rekap, terbitkan/tarik, cetak, export e-SPT | ✅ rekap, cetak, export | unduh bukti potong sendiri |
-| Rekap BPJS (Kesehatan & Ketenagakerjaan) | ✅ semua program, cetak PDF/CSV | ✅ semua program, cetak PDF/CSV | – |
-| REST API `/api/v1` (aplikasi Android) | ✅ semua endpoint + persetujuan akhir | ✅ slip/klaim/BPJS + persetujuan klaim | ✅ data & pengajuan sendiri + persetujuan tim (hanya bila punya bawahan) |
+| Modul | HR Administrator | Administrator | FIN | Karyawan |
+|-------|------------------|---------------|-----|----------|
+| Data karyawan (CRUD, kontrak, foto, resign, ID otomatis mengikuti format unit/departemen) | ✅ | ✅ | – | baca (diri sendiri) |
+| Unit organisasi (unit/departemen/posisi), format ID, pengaturan perusahaan | ✅ | ✅ | – | – |
+| Shift & jadwal (master shift, matriks penjadwalan) | ✅ | ✅ | – | lihat jadwal sendiri |
+| Approval perubahan jadwal | ✅ | ✅ | – | pengajuan sendiri (status di Jadwal Saya) + persetujuan atasan langsung |
+| Presensi (live monitoring, harian, rekap, pengaturan termasuk denda progresif) | ✅ | ✅ | – | presensi diri (PWA) |
+| Lembur (approval, setting, terjadwal) | ✅ semua | ✅ semua | – | pengajuan & status sendiri; persetujuan tim bila jadi atasan langsung |
+| Cuti (approval, jenis & jatah) | ✅ semua | ✅ semua | – | pengajuan & status sendiri; persetujuan tim bila jadi atasan langsung |
+| Komponen gaji & pengaturan payroll/BPJS | ✅ | ✅ | – | – |
+| Payroll & slip gaji | ✅ proses & kirim | ✅ proses & kirim | ✅ setujui periode (*Persetujuan Payroll*), bayar (PAID), cetak | slip sendiri |
+| Klaim & reimbursement | ✅ semua + kategori | ✅ semua + kategori | ✅ setujui & bayar | ajukan & pantau sendiri |
+| Pengumuman | ✅ tulis, terbitkan, arsipkan, target berlapis (unit/departemen/jabatan/peran/karyawan) | ✅ tulis, terbitkan, arsipkan, target berlapis (unit/departemen/jabatan/peran/karyawan) | baca (sesuai audiens) | baca (sesuai audiens) |
+| Notifikasi in-app | ✅ inbox + lonceng | ✅ inbox + lonceng | ✅ inbox + lonceng | ✅ inbox + lonceng |
+| Layanan mandiri (profil, presensi, jadwal, lembur, cuti, klaim, slip, dokumen, riwayat jabatan, bukti potong) | ✅ grup *Layanan Mandiri* | ✅ grup *Layanan Mandiri* | ✅ grup *Layanan Mandiri* | ✅ grup *Portal Karyawan* |
+| Penilaian kinerja | ✅ periode, indikator, kalibrasi & final | ✅ periode, indikator, kalibrasi & final | – | self assessment, lihat hasil sendiri |
+| Pelatihan & sertifikasi | ✅ katalog, sesi, nominasi, presensi, sertifikat | ✅ katalog, sesi, nominasi, presensi, sertifikat | – | daftar pelatihan, riwayat & sertifikat sendiri |
+| Rekrutmen & onboarding | ✅ lowongan, pipeline, pelamar, konversi karyawan | ✅ lowongan, pipeline, pelamar, konversi karyawan | – | – |
+| Offboarding & exit | ✅ pengajuan, persetujuan, checklist serah terima, exit interview | ✅ pengajuan, persetujuan, checklist serah terima, exit interview | lihat proses + selesaikan item keuangan | ajukan pengunduran diri, umpan balik, setujui tim |
+| Register aset & BAST | ✅ register aset, status pengembalian, terbitkan BAST | ✅ register aset, status pengembalian, terbitkan BAST | baca BAST | unduh BAST sendiri |
+| Reset sistem | ✅ bersihkan data uji (akun admin dipertahankan) | ✅ bersihkan data uji (akun admin dipertahankan) | – | – |
+| Pengaturan Menu Navigasi | ✅ atur visibilitas | – (khusus HR Administrator) | – | – |
+| Laporan | ✅ | ✅ | ✅ | – |
+| Log aktivitas | ✅ | ✅ | – | – |
+| Email & penjadwal (SMTP, antrean email, cron job) | ✅ | ✅ | – | – |
+| Dokumen karyawan (arsip KTP/NPWP/ijazah/kontrak/sertifikat, verifikasi, unduh) | ✅ semua dokumen | ✅ semua dokumen | – | unggah & unduh dokumen sendiri (non-rahasia) |
+| Riwayat jabatan & mutasi | ✅ catat, ubah data karyawan otomatis | ✅ catat, ubah data karyawan otomatis | – | lihat linimasa sendiri |
+| PPh 21 & bukti potong 1721-A1 | ✅ rekap, terbitkan/tarik, cetak, export e-SPT | ✅ rekap, terbitkan/tarik, cetak, export e-SPT | ✅ rekap, cetak, export | unduh bukti potong sendiri |
+| Rekap BPJS (Kesehatan & Ketenagakerjaan) | ✅ semua program, cetak PDF/CSV | ✅ semua program, cetak PDF/CSV | ✅ semua program, cetak PDF/CSV | – |
+| REST API `/api/v1` (aplikasi Android) | ✅ semua endpoint + persetujuan akhir | ✅ semua endpoint + persetujuan akhir | ✅ slip/klaim/BPJS + persetujuan klaim | ✅ data & pengajuan sendiri + persetujuan tim (hanya bila punya bawahan) |
 
-Alur approval berjenjang: **Direct Manager → HR**. Kotak persetujuan tim
+Alur approval berjenjang: **Direct Manager → HR Administrator/Administrator**. Kotak persetujuan tim
 (cuti, lembur, perubahan jadwal) hanya dibuka untuk atasan yang benar-benar
 punya bawahan aktif; karyawan lain hanya melihat pengajuannya sendiri. Finance
 hanya menerima data payroll final, menandai pembayaran, dan mencetak laporan. Slip gaji ditandatangani
 oleh HR dan FIN (nama + timestamp) serta disematkan QR validasi.
 
 **Tidak ada self-approval, tidak ada pengajuan menggantung.** Siapa pun —
-termasuk HR dan Finance — tidak dapat memutus pengajuannya sendiri. Karena HR
-adalah approver final, pengajuan milik HR mengikuti aturan khusus:
+termasuk HR Administrator, Administrator, dan Finance — tidak dapat memutus
+pengajuannya sendiri. Karena HR Administrator/Administrator adalah approver final,
+pengajuan milik keduanya mengikuti aturan khusus:
 
 | Kondisi | Hasil |
 |---------|-------|
-| HR punya atasan langsung (berapa pun jumlah HR lain) | Atasan menyetujui = **final** (`APPROVED`, `hr_id` kosong, audit `final_by: MANAGER`); saldo cuti, shift, dan kompensasi lembur langsung dihitung |
-| HR tanpa atasan langsung, ada HR lain | HR lain memutus dari `PENDING` |
-| HR tanpa atasan langsung & tanpa HR lain | Pengajuan **ditolak saat dibuat** dengan pesan agar atasan langsung ditetapkan |
+| HR Administrator/Administrator punya atasan langsung | Atasan menyetujui = **final** (`APPROVED`, `hr_id` kosong, audit `final_by: MANAGER`); saldo cuti, shift, dan kompensasi lembur langsung dihitung |
+| Tanpa atasan langsung, ada approver final lain | Approver final lain memutus dari `PENDING` |
+| Tanpa atasan langsung & tanpa approver final lain | Pengajuan **ditolak saat dibuat** dengan pesan agar atasan langsung ditetapkan |
 | Sudah telanjur `MANAGER_APPROVED` (data lama) | Diselesaikan otomatis oleh migrasi skema **24**: status `APPROVED` + efek sampingnya, sehingga lembur ikut payroll dan saldo cuti terpotong |
 
-Aturan yang sama berlaku untuk klaim (approver final HR **atau** Finance) dan
-offboarding (atasan langsung membuka `IN_PROGRESS` bila pemohon HR). Pengajuan
-rekan HR yang masih `PENDING` tidak boleh dilompati HR lain, dan tombol
-keputusan di UI hanya tampil bila pengguna benar-benar berhak.
-Rincian: [`docs/workflow/README.md`](docs/workflow/README.md) bagian *Bila yang
-mengajukan adalah HR sendiri*.
+Aturan yang sama berlaku untuk klaim (approver final HR Administrator,
+Administrator **atau** Finance) dan offboarding (atasan langsung membuka
+`IN_PROGRESS` bila pemohon merupakan approver final). Pengajuan rekan HR
+Administrator/Administrator yang masih `PENDING` tidak boleh dilompati approver
+final lain, dan tombol keputusan di UI hanya tampil bila pengguna benar-benar
+berhak. Rincian: [`docs/workflow/README.md`](docs/workflow/README.md) bagian
+*Bila yang mengajukan adalah HR Administrator atau Administrator*.
 
 ---
 

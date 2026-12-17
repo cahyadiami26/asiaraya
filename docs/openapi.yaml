@@ -146,7 +146,7 @@ paths:
                             type: object
                             properties:
                               can_approve: { type: boolean }
-                              role: { type: string, enum: [HR, FIN, KARYAWAN] }
+                              role: { type: string, enum: [HR, ADMIN, FIN, KARYAWAN] }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/v1/me/profile:
@@ -1261,7 +1261,7 @@ paths:
   /api/v1/approvals:
     get:
       tags: [Persetujuan]
-      summary: Kotak masuk persetujuan (atasan langsung / HR / Finance)
+      summary: Kotak masuk persetujuan (atasan langsung / HR Administrator / Administrator / Finance)
       parameters:
         - { name: type, in: query, schema: { type: string, enum: [all, leave, overtime, schedule, claim] } }
         - $ref: '#/components/parameters/Page'
@@ -1315,8 +1315,8 @@ paths:
       summary: Setujui atau tolak pengajuan
       description: |
         Tahap 1 dilakukan atasan langsung (`direct_manager_id`) → status
-        `MANAGER_APPROVED`. Tahap 2 dilakukan HR → `APPROVED` final.
-        Klaim dapat diputus HR **atau** Finance. Penolakan di tahap mana pun
+        `MANAGER_APPROVED`. Tahap 2 dilakukan HR Administrator/Administrator → `APPROVED`
+        final. Klaim dapat diputus HR Administrator, Administrator, **atau** Finance. Penolakan di tahap mana pun
         mengakhiri pengajuan sebagai `REJECTED`.
       parameters:
         - { name: type, in: path, required: true, schema: { type: string, enum: [leave, overtime, schedule, claim] } }
@@ -1479,7 +1479,7 @@ components:
         username: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         address: { type: string, nullable: true }
-        role: { type: string, enum: [HR, FIN, KARYAWAN] }
+        role: { type: string, enum: [HR, ADMIN, FIN, KARYAWAN] }
         role_label: { type: string, examples: [Karyawan] }
         flag: { type: string, examples: [ACTIVE] }
         status:
@@ -1549,7 +1549,7 @@ components:
             full_name: { type: string }
             nickname: { type: string, nullable: true }
             photo_url: { type: string, nullable: true }
-            role: { type: string, enum: [HR, FIN, KARYAWAN] }
+            role: { type: string, enum: [HR, ADMIN, FIN, KARYAWAN] }
             role_label: { type: string, examples: [Karyawan] }
             status:
               type: object
@@ -1670,7 +1670,7 @@ components:
         permissions:
           type: object
           properties:
-            role: { type: string, enum: [HR, FIN, KARYAWAN] }
+            role: { type: string, enum: [HR, ADMIN, FIN, KARYAWAN] }
             role_label: { type: string }
             can_approve: { type: boolean }
             is_manager: { type: boolean }

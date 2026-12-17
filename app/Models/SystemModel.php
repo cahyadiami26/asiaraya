@@ -7,7 +7,7 @@ use App\Core\Database;
 
 /**
  * Reset sistem: membersihkan seluruh jejak data ujicoba/demo dan menyisakan
- * satu akun administrator (HR) yang sedang login agar dapat masuk kembali.
+ * akun yang sedang login (tanpa mengubah role-nya) agar dapat masuk kembali.
  *
  * Yang DIPERTAHANKAN:
  *  - akun administrator (baris employees milik pengguna yang menjalankan reset)

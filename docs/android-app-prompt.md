@@ -31,7 +31,7 @@ Fitur wajib (sama dengan cakupan Batch 21):
 10. Klaim / reimbursement (kategori, buat + bukti, lihat, batalkan)
 11. Bukti potong pajak 1721-A1 (daftar, rincian, unduh PDF)
 12. Notifikasi in-app
-13. **Kotak masuk persetujuan** untuk atasan langsung, HR, dan Finance
+13. **Kotak masuk persetujuan** untuk atasan langsung, HR Administrator, Administrator, dan Finance
     (setujui/tolak cuti, lembur, perubahan jadwal, klaim)
 
 ---
@@ -742,14 +742,15 @@ screenshot tiap layar disimpan di `docs/screenshots/`, commit dengan pesan
 |---|---|---|
 | Karyawan | `dimas.aditya@asiaraya.co.id` | presensi, cuti, lembur, klaim, slip, pajak |
 | Atasan | `budi.santoso@asiaraya.co.id` | kotak masuk tahap 1 (Dimas bawahannya) |
-| HR | `hr@asiaraya.co.id` | tahap 2 semua jenis, lihat semua pengumuman |
+| HR Administrator | `hr@asiaraya.co.id` | tahap 2 semua jenis, lihat semua pengumuman, satu-satunya role yang mengatur Menu Navigasi di web |
+| Administrator | akun yang ditetapkan HR | hak API dan persetujuan sama dengan HR Administrator; Menu Navigasi web tetap khusus HR Administrator |
 | Finance | `finance@asiaraya.co.id` | persetujuan klaim tahap final |
 
 Kata sandi demo: `Password123!`. Token demo (tanpa login, untuk Postman):
 `DEMO-API-EMPLOYEE-TOKEN-0004`, `DEMO-API-MANAGER-TOKEN-0002`,
 `DEMO-API-HR-TOKEN-0001`.
 
-**Matriks QA minimum:** 4 akun × (login, beranda, presensi, cuti, lembur,
+**Matriks QA minimum:** 5 persona uji (termasuk Administrator yang dibuat/ditetapkan di web) × (login, beranda, presensi, cuti, lembur,
 klaim, slip, pajak, notifikasi, persetujuan) pada emulator API 30 & 34, plus
 satu perangkat fisik; uji rotasi layar, dark mode OS (aplikasi tetap terang),
 font scale 1.3, dan mode pesawat (banner offline).

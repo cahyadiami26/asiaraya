@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\Auth;
 use App\Core\Database;
 
 /**
@@ -92,7 +93,7 @@ final class AnnouncementModel
         $params = [$now, $now];
 
         // HR mengelola semua pengumuman, jadi feed-nya tidak dibatasi audiens.
-        if (($user['role'] ?? '') === 'HR' || !Database::tableExists('announcement_targets')) {
+        if (Auth::isHrRole((string) ($user['role'] ?? '')) || !Database::tableExists('announcement_targets')) {
             return [$sql, $params];
         }
 
@@ -261,7 +262,7 @@ final class AnnouncementModel
         }
 
         // HR boleh membuka draf/arsip untuk keperluan penyuntingan.
-        if (($user['role'] ?? '') === 'HR') {
+        if (Auth::isHrRole((string) ($user['role'] ?? ''))) {
             return true;
         }
 
@@ -596,7 +597,7 @@ final class AnnouncementModel
             if (!in_array($type, self::TARGET_TYPES, true) || $value === '') {
                 continue;
             }
-            if ($type === 'ROLE' && !in_array($value, ['HR', 'FIN', 'KARYAWAN'], true)) {
+            if ($type === 'ROLE' && !in_array($value, ['HR', 'ADMIN', 'FIN', 'KARYAWAN'], true)) {
                 continue;
             }
             if (in_array($type, ['UNIT', 'DEPARTMENT', 'POSITION', 'EMPLOYEE'], true)) {

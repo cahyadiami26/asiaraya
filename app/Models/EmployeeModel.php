@@ -141,9 +141,8 @@ final class EmployeeModel
         $sql = "SELECT id, full_name, employee_code, role FROM employees WHERE flag = 'ACTIVE'";
         $params = [];
         if ($unitId) {
-            $sql .= ' AND (business_unit_id = ? OR role = ?)';
+            $sql .= " AND (business_unit_id = ? OR role IN ('HR', 'ADMIN'))";
             $params[] = $unitId;
-            $params[] = 'HR';
         }
         if ($excludeId) {
             $sql .= ' AND id <> ?';

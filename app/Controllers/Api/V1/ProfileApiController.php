@@ -92,7 +92,7 @@ final class ProfileApiController extends ApiController
             'permissions'  => [
                 'role'                    => (string) ($employee['role'] ?? 'KARYAWAN'),
                 'role_label'              => role_label((string) ($employee['role'] ?? 'KARYAWAN')),
-                'can_approve'             => in_array((string) ($employee['role'] ?? ''), ['HR', 'FIN'], true) || $isManager,
+                'can_approve'             => in_array((string) ($employee['role'] ?? ''), ['HR', 'ADMIN', 'FIN'], true) || $isManager,
                 'is_manager'              => $isManager,
                 'editable_fields'         => ['phone', 'address'],
                 'email_change_requires_hr' => true,

@@ -6,7 +6,8 @@ namespace App\Core;
 /**
  * Authentication + authorisation.
  *
- * Roles: HR (HR administrator), FIN (finance), KARYAWAN (employee).
+ * Roles: HR (HR administrator), ADMIN (Administrator, inherits HR access except
+ * navigation settings), FIN (finance), KARYAWAN (employee).
  * Employees whose id appears as `direct_manager_id` also get an approval
  * inbox for their team (manager stage), independent of their role.
  */
@@ -30,7 +31,7 @@ final class Auth
             'schedule.request.approve', 'attendance.view.all', 'attendance.settings',
             'overtime.approve', 'overtime.settings', 'overtime.schedule',
             'leave.approve', 'leave.manage', 'component.manage', 'payroll.manage',
-            'payroll.process', 'payroll.send', 'report.view', 'setting.manage', 'audit.view',
+            'payroll.process', 'payroll.send', 'report.view', 'setting.manage', 'setting.menu.manage', 'audit.view',
         ],
         'FIN' => [
             'payroll.receive', 'payroll.pay', 'report.view', 'attendance.view.all',
@@ -129,16 +130,35 @@ final class Auth
 
     public static function hasRole(string|array $roles): bool
     {
-        $role = self::role();
-        if (!$role) {
+        return self::roleMatches(self::role(), $roles);
+    }
+
+    /** Does a role satisfy a route/menu role list? ADMIN inherits HR access. */
+    public static function roleMatches(?string $role, string|array $roles): bool
+    {
+        if ($role === null || $role === '') {
             return false;
         }
+
         $roles = (array) $roles;
         if (in_array($role, $roles, true)) {
             return true;
         }
-        // HR inherits finance visibility for reporting convenience.
-        return false;
+
+        return $role === 'ADMIN' && in_array('HR', $roles, true);
+    }
+
+    /** HR and Administrator share operational HR capabilities. */
+    public static function isHrRole(?string $role = null): bool
+    {
+        $role ??= self::role();
+        return in_array($role, ['HR', 'ADMIN'], true);
+    }
+
+    /** Only the top-level HR Administrator can edit the global menu config. */
+    public static function isHrAdministrator(): bool
+    {
+        return self::role() === 'HR';
     }
 
     public static function can(string $ability): bool
@@ -147,7 +167,11 @@ final class Auth
         if (!$role) {
             return false;
         }
-        $abilities = self::MATRIX[$role] ?? [];
+        if ($role === 'ADMIN' && $ability === 'setting.menu.manage') {
+            return false;
+        }
+        $matrixRole = $role === 'ADMIN' ? 'HR' : $role;
+        $abilities = self::MATRIX[$matrixRole] ?? [];
         if (in_array($ability, $abilities, true)) {
             return true;
         }

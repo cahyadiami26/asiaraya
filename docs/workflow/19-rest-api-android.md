@@ -28,8 +28,9 @@
 | Role | Peran dalam modul | Hak |
 |------|-------------------|-----|
 | Karyawan | Pengguna utama aplikasi | Semua endpoint data pribadi; keputusan persetujuan hanya bila ia atasan langsung |
-| Atasan langsung (HR/FIN/KARYAWAN) | Approver mobile | Kotak persetujuan berisi pengajuan timnya (bukan pengajuan sendiri) |
-| HR | Pengelola | Tidak ada endpoint khusus HR; pengelolaan tetap di web |
+| Atasan langsung (HR/Administrator/FIN/KARYAWAN) | Approver mobile | Kotak persetujuan berisi pengajuan timnya (bukan pengajuan sendiri) |
+| HR Administrator | Pengelola | Hak HR penuh; dapat mengatur Menu Navigasi di web |
+| Administrator | Pengelola | Hak operasional/persetujuan sama dengan HR; pengaturan Menu Navigasi khusus HR Administrator |
 | FIN | Approver/verifikator | Dapat memutuskan klaim tim yang menjadi tanggung jawabnya |
 
 > API bersifat **employee-scoped**: setiap query selalu difilter `employee_id`

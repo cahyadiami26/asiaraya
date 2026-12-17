@@ -45,7 +45,7 @@ final class ApprovalEngine
     ];
 
     /** Peran yang berhak memutus tahap final cuti, lembur, dan perubahan jadwal. */
-    public const FINAL_ROLES = ['HR'];
+    public const FINAL_ROLES = ['HR', 'ADMIN'];
 
     /** @var array<int, ?int> */
     private static array $managerCache = [];
@@ -59,7 +59,7 @@ final class ApprovalEngine
     /** Peran final per jenis pengajuan; klaim biaya juga boleh diputus Finance. */
     public static function finalRoles(string $type): array
     {
-        return $type === 'claim' ? ['HR', 'FIN'] : self::FINAL_ROLES;
+        return $type === 'claim' ? ['HR', 'ADMIN', 'FIN'] : self::FINAL_ROLES;
     }
 
     /** Peran karyawan pada tabel employees (null bila tidak ada). */
@@ -207,7 +207,7 @@ final class ApprovalEngine
             return ['stage' => 'MANAGER'];
         }
 
-        if ($role === 'HR' && in_array($status, ['PENDING', 'MANAGER_APPROVED'], true)) {
+        if (Auth::isHrRole($role) && in_array($status, ['PENDING', 'MANAGER_APPROVED'], true)) {
             // Pengajuan rekan HR tetap harus lewat atasan langsung lebih dahulu.
             if (self::awaitingManager($request, self::FINAL_ROLES)) {
                 return ['error' => 'Pengajuan masih menunggu keputusan atasan langsung.'];
@@ -406,7 +406,7 @@ final class ApprovalEngine
             $counts[$type] = $this->countPending($type, $actor);
         }
         $expenses = new \App\Models\ExpenseModel();
-        $counts['claim'] = in_array((string) ($actor['role'] ?? ''), ['HR', 'FIN'], true)
+        $counts['claim'] = in_array((string) ($actor['role'] ?? ''), ['HR', 'ADMIN', 'FIN'], true)
             ? $expenses->countClaims([
                 'status'           => 'AWAITING',
                 'final_ready'      => true,
@@ -435,10 +435,10 @@ final class ApprovalEngine
         foreach (['leave', 'overtime', 'schedule'] as $type) {
             $table = self::TABLES[$type];
             $rows = Database::all(
-                'SELECT r.* FROM ' . $table . ' r
+                "SELECT r.* FROM " . $table . " r
                    JOIN employees e ON e.id = r.employee_id
-                  WHERE r.status = ? AND e.role = ?',
-                ['MANAGER_APPROVED', 'HR']
+                  WHERE r.status = ? AND e.role IN ('HR','ADMIN')",
+                ['MANAGER_APPROVED']
             );
 
             foreach ($rows as $row) {
@@ -491,7 +491,7 @@ final class ApprovalEngine
         $claims = Database::all(
             "SELECT c.id, c.employee_id FROM expense_claims c
                JOIN employees e ON e.id = c.employee_id
-              WHERE c.status = 'MANAGER_APPROVED' AND e.role IN ('HR','FIN')"
+              WHERE c.status = 'MANAGER_APPROVED' AND e.role IN ('HR','ADMIN','FIN')"
         );
         foreach ($claims as $claim) {
             Database::update('expense_claims', [
@@ -522,9 +522,9 @@ final class ApprovalEngine
         $where = [];
         $actorId = (int) ($actor['id'] ?? 0);
 
-        if ((string) ($actor['role'] ?? '') === 'HR') {
+        if (Auth::isHrRole((string) ($actor['role'] ?? ''))) {
             $where[] = "r.status IN ('PENDING','MANAGER_APPROVED')";
-            $where[] = "NOT (r.status = 'PENDING' AND e.role = 'HR' AND EXISTS (
+            $where[] = "NOT (r.status = 'PENDING' AND e.role IN ('HR','ADMIN') AND EXISTS (
                             SELECT 1 FROM employees m
                              WHERE m.id = e.direct_manager_id AND m.flag = 'ACTIVE' AND m.id <> e.id))";
         } else {
@@ -544,8 +544,8 @@ final class ApprovalEngine
         $verb = match ($status) {
             'APPROVED'         => $finalByManager
                 ? 'telah disetujui final oleh atasan langsung'
-                : 'telah disetujui final oleh HR',
-            'MANAGER_APPROVED' => 'telah disetujui atasan langsung dan menunggu HR',
+                : 'telah disetujui final oleh HR/Administrator',
+            'MANAGER_APPROVED' => 'telah disetujui atasan langsung dan menunggu HR/Administrator',
             default            => 'ditolak',
         };
 

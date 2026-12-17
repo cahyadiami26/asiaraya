@@ -154,7 +154,7 @@ final class ExpenseModel
         }
         // Klaim rekan HR/Finance yang masih menunggu atasan bukan kewenangan HR/Finance.
         if (!empty($filters['final_ready'])) {
-            $clauses[] = "NOT (c.status = 'PENDING' AND e.role IN ('HR','FIN') AND EXISTS (
+            $clauses[] = "NOT (c.status = 'PENDING' AND e.role IN ('HR','ADMIN','FIN') AND EXISTS (
                               SELECT 1 FROM employees m
                                WHERE m.id = e.direct_manager_id AND m.flag = 'ACTIVE' AND m.id <> e.id))";
         }
@@ -645,7 +645,11 @@ final class ExpenseModel
     private function notifyRole(string $role, string $title, string $message, string $link): void
     {
         try {
-            $ids = Database::all('SELECT id FROM employees WHERE role = ? AND flag = ?', [$role, 'ACTIVE']);
+            if ($role === 'HR') {
+                $ids = Database::all("SELECT id FROM employees WHERE role IN ('HR','ADMIN') AND flag = ?", ['ACTIVE']);
+            } else {
+                $ids = Database::all('SELECT id FROM employees WHERE role = ? AND flag = ?', [$role, 'ACTIVE']);
+            }
             foreach ($ids as $row) {
                 $this->notify((int) $row['id'], $title, $message, $link);
             }

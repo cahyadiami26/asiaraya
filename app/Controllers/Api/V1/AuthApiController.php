@@ -125,7 +125,7 @@ final class AuthApiController extends ApiController
             ],
             'attendance_today' => $this->attendanceTodayPayload((new AttendanceModel())->context($employeeId)),
             'permissions' => [
-                'can_approve' => in_array((string) $user['role'], ['HR', 'FIN'], true) || $this->isManagerOfAnybody($employeeId),
+                'can_approve' => in_array((string) $user['role'], ['HR', 'ADMIN', 'FIN'], true) || $this->isManagerOfAnybody($employeeId),
                 'role'        => (string) $user['role'],
             ],
             'server_time' => date('c'),

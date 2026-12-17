@@ -1228,7 +1228,11 @@ final class OffboardingModel
     private function notifyRole(string $role, string $title, string $message, string $link): void
     {
         try {
-            $ids = Database::all('SELECT id FROM employees WHERE role = ? AND flag = ?', [$role, 'ACTIVE']);
+            if ($role === 'HR') {
+                $ids = Database::all("SELECT id FROM employees WHERE role IN ('HR','ADMIN') AND flag = ?", ['ACTIVE']);
+            } else {
+                $ids = Database::all('SELECT id FROM employees WHERE role = ? AND flag = ?', [$role, 'ACTIVE']);
+            }
             foreach ($ids as $row) {
                 $this->notify((int) $row['id'], $title, $message, $link);
             }

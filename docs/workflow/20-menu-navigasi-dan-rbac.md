@@ -16,7 +16,7 @@
   pengumuman belum dibaca) dihitung `Controller::notificationContext()`.
 * **Penjaga berlapis**: RBAC di router (`roles`), pemeriksaan peran/relasi di
   controller, dan filter data (karyawan hanya data sendiri, atasan hanya timnya).
-* **Menu terkunci**: *Dashboard* dan *Pengaturan* selalu tampil agar HR tidak
+* **Menu terkunci**: *Dashboard* dan *Pengaturan* selalu tampil agar HR Administrator tidak
   kehilangan jalan kembali.
 
 ## 2. Role yang berperan
@@ -27,10 +27,11 @@ Karyawan tetap melihat satu grup **Portal Karyawan**.
 
 | Role | Cakupan menu | Catatan |
 |------|--------------|---------|
-| HR | Dashboard + 11 grup: Organisasi, Kepegawaian, Operasional, Penggajian, Pajak & Jamsos, Rekrutmen, Kinerja & Pengembangan, Offboarding, Komunikasi, **Layanan Mandiri**, Sistem & Audit | Tanpa *Persetujuan Payroll* dan *Persetujuan Tim* |
+| HR (`HR Administrator`) | Dashboard + 11 grup: Organisasi, Kepegawaian, Operasional, Penggajian, Pajak & Jamsos, Rekrutmen, Kinerja & Pengembangan, Offboarding, Komunikasi, **Layanan Mandiri**, Sistem & Audit | Dapat mengatur visibilitas menu di **Pengaturan → Menu Navigasi**; tanpa *Persetujuan Payroll* dan *Persetujuan Tim* |
+| Administrator (`ADMIN`) | Sama dengan HR Administrator | Hak operasional dan persetujuan sama; tab Menu Navigasi dan penyimpanan konfigurasinya khusus HR Administrator |
 | FIN | Dashboard + 8 grup: Operasional (perubahan jadwal), Penggajian (+ *Persetujuan Payroll*), Pajak & Jamsos, Kinerja & Pengembangan, Offboarding, Komunikasi, **Layanan Mandiri**, **Persetujuan Tim** | Tanpa Kepegawaian, Rekrutmen, dan Sistem |
 | KARYAWAN | Dashboard + 5 grup: Operasional (perubahan jadwal), Kinerja & Pengembangan, Offboarding, Komunikasi, **Portal Karyawan** | Portal berisi 12 menu: 10 layanan pribadi + 2 persetujuan tim (bila punya bawahan) |
-| Atasan (relasi) | *Persetujuan Tim* (FIN) atau 2 menu di *Portal Karyawan* (KARYAWAN) | Hanya muncul bila `Auth::hasReports()`; HR tidak memakai menu ini |
+| Atasan (relasi) | *Persetujuan Tim* (FIN) atau 2 menu di *Portal Karyawan* (KARYAWAN) | Hanya muncul bila `Auth::hasReports()`; HR/Administrator tidak memakai menu ini |
 
 ## 3. Workflow
 
@@ -43,8 +44,8 @@ Nav::catalog()  ← app/config/menu.php (hidden, hidden_groups, locked)
         ▼
 Nav::forUser(user, badges)
         │ 1. buang grup/item yang tidak memuat role user
-        │ 2. buang item dengan requires_reports bila user bukan HR dan tak punya bawahan
-        │    (Auth::hasReports)
+        │ 2. buang item dengan requires_reports bila user bukan HR/Administrator
+        │    dan tak punya bawahan (Auth::hasReports)
         │ 3. buang item/grup yang disembunyikan (kecuali item terkunci)
         │ 4. grup 'portal' dipecah untuk non-KARYAWAN:
         │    Layanan Mandiri (pribadi) + Persetujuan Tim (butuh bawahan)
@@ -56,7 +57,7 @@ Nav::forUser(user, badges)
 ### 3.2 Mengubah tampilan menu
 
 ```text
-[HR] /settings?tab=menu → centang item/grup yang ditampilkan → Simpan
+[HR Administrator] /settings?tab=menu → centang item/grup yang ditampilkan → Simpan
         │
         ▼
 Settings::set('menu_hidden_items', [...]) · Nav::flush()
@@ -87,29 +88,30 @@ Tidak ada status domain di modul ini. Ringkasan lapisan:
 
 **Matriks ringkas**
 
-| Modul | HR | FIN | KARYAWAN |
-|-------|----|-----|----------|
-| Dashboard, profil, notifikasi | ✔ | ✔ | ✔ |
-| Kepegawaian, organisasi, shift, presensi HR | ✔ | — | — |
-| Perubahan jadwal | ✔ | lihat | ajukan |
-| Payroll | kelola | setujui & lihat | slip sendiri |
-| Klaim | kelola | setujui & bayar | ajukan |
-| Cuti/lembur | kelola semua | tim sendiri | ajukan |
-| Pajak & BPJS | ✔ | ✔ | bukti potong sendiri |
-| Rekrutmen, pelatihan, penilaian, offboarding | ✔ | sebagian (lihat) | mandiri |
-| Laporan | ✔ | ✔ | — |
-| Log, email, penjadwal, pengaturan | ✔ | — | — |
+| Modul | HR Administrator | Administrator | FIN | KARYAWAN |
+|-------|------------------|---------------|-----|----------|
+| Dashboard, profil, notifikasi | ✔ | ✔ | ✔ | ✔ |
+| Kepegawaian, organisasi, shift, presensi HR | ✔ | ✔ | — | — |
+| Perubahan jadwal | ✔ | ✔ | lihat | ajukan |
+| Payroll | kelola | kelola | setujui & lihat | slip sendiri |
+| Klaim | kelola | kelola | setujui & bayar | ajukan |
+| Cuti/lembur | kelola semua | kelola semua | tim sendiri | ajukan |
+| Pajak & BPJS | ✔ | ✔ | ✔ | bukti potong sendiri |
+| Rekrutmen, pelatihan, penilaian, offboarding | ✔ | ✔ | sebagian (lihat) | mandiri |
+| Laporan | ✔ | ✔ | ✔ | — |
+| Log, email, penjadwal, pengaturan lain | ✔ | ✔ | — | — |
+| **Menu Navigasi** | **atur** | **tidak dapat membuka/mengubah** | — | — |
 
-**Batas kewenangan yang tetap berlaku bagi HR/Finance**
+**Batas kewenangan yang tetap berlaku bagi HR Administrator/Administrator/Finance**
 
 Role menentukan *cakupan data*, bukan hak memutus pengajuan sendiri. Aturan
 berikut dijalankan di model/engine sehingga berlaku juga untuk REST API:
 
 * Tidak ada pengguna yang dapat menyetujui atau menolak pengajuannya sendiri
   (cuti, lembur, perubahan jadwal, klaim, offboarding).
-* HR tidak boleh melompati tahap atasan pada pengajuan rekan HR yang sudah
+* HR/Administrator tidak boleh melompati tahap atasan pada pengajuan rekan HR/Administrator yang sudah
   punya atasan langsung.
-* Pengajuan milik approver final (HR; HR/Finance untuk klaim) **selesai di
+* Pengajuan milik approver final (HR/Administrator; HR/Administrator/Finance untuk klaim) **selesai di
   atasan langsung** — persetujuan atasan langsung sudah final (lihat
   `README.md` → *Bila yang mengajukan adalah HR sendiri*).
 * Tombol/centang keputusan di UI hanya dirender bila `ApprovalEngine::canAct()`
@@ -119,8 +121,8 @@ berikut dijalankan di model/engine sehingga berlaku juga untuk REST API:
 
 | Rute | Controller@method | Keterangan |
 |------|-------------------|------------|
-| `GET /settings?tab=menu` | `SettingsController@index` | Tab menu navigasi |
-| `POST /settings/menu` | `SettingsController@saveMenu` | Simpan visibilitas / reset |
+| `GET /settings?tab=menu` | `SettingsController@index` | Tab menu navigasi (HR Administrator saja; Administrator mendapat 403) |
+| `POST /settings/menu` | `SettingsController@saveMenu` | Simpan visibilitas / reset (HR Administrator saja; dicek ulang di controller) |
 | `GET /` (dashboard) | `DashboardController@index` | Badge & ringkasan |
 | `GET /notifications/latest` | `NotificationController@latest` | Polling lonceng |
 
@@ -132,8 +134,8 @@ Berkas: `app/Core/Nav.php`, `app/config/menu.php`, `app/Core/Router.php`,
 
 * **Menyembunyikan menu bukan pengaman.** URL yang disembunyikan tetap bisa
   dibuka peran berhak; peran tak berhak tetap ditolak 403 oleh router.
-* `requires_reports` hanya berlaku untuk non-HR: HR selalu melihat menu
-  persetujuan walau tidak punya bawahan langsung.
+* `requires_reports` tidak membatasi HR Administrator maupun Administrator:
+  keduanya selalu melihat menu persetujuan walau tidak punya bawahan langsung.
 * Saat satu route dipakai beberapa peran, kunci menu dibedakan (mis.
   `leave.manage` untuk HR, `leave.approvals` untuk atasan) agar visibilitas
   dapat diatur terpisah.

@@ -9,7 +9,7 @@
  * terdaftar di sini **atau** di pengaturan aplikasi.
  *
  * Penting: menyembunyikan menu hanya mengubah navigasi. Hak akses data tetap
- * dikendalikan RBAC (role HR / FIN / KARYAWAN) dan pemeriksaan di controller,
+ * dikendalikan RBAC (role HR / ADMIN / FIN / KARYAWAN) dan pemeriksaan di controller,
  * sehingga URL yang disembunyikan tetap tidak bisa dibuka oleh peran yang
  * tidak berhak — tetapi peran yang berhak masih bisa membukanya lewat URL.
  *
@@ -22,7 +22,7 @@
  * offboarding, comms, portal, system.
  *
  * Item pada `locked` (ditambah Dashboard dan Pengaturan HR) tidak akan pernah
- * disembunyikan agar HR tidak kehilangan jalan kembali ke halaman pengaturan.
+ * disembunyikan agar HR Administrator tidak kehilangan jalan kembali ke halaman pengaturan.
  */
 return [
     /* Contoh: sembunyikan seluruh grup rekrutmen & menu pelatihan.

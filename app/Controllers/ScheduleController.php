@@ -215,7 +215,7 @@ final class ScheduleController extends Controller
     public function requests(): void
     {
         $user = $this->employee() ?? [];
-        $isHr = ($user['role'] ?? '') === 'HR';
+        $isHr = Auth::isHrRole((string) ($user['role'] ?? ''));
 
         // Karyawan tanpa bawahan hanya melihat pengajuan perubahannya sendiri
         // (tersedia di halaman Jadwal Saya), bukan antrean milik orang lain.

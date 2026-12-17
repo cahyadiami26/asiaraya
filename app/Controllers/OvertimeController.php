@@ -32,7 +32,7 @@ final class OvertimeController extends Controller
     public function index(): void
     {
         $user = $this->employee() ?? [];
-        $isHr = ($user['role'] ?? '') === 'HR';
+        $isHr = Auth::isHrRole((string) ($user['role'] ?? ''));
 
         // Atasan langsung memakai halaman ini sebagai kotak persetujuan tim.
         // Karyawan tanpa bawahan diarahkan ke halaman lembur pribadinya.

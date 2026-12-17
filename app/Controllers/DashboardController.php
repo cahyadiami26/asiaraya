@@ -28,7 +28,7 @@ final class DashboardController extends Controller
 
         $badges = $this->model->badges($user);
 
-        if ($user['role'] === 'HR') {
+        if (Auth::isHrRole((string) ($user['role'] ?? ''))) {
             $this->renderHrDashboard($user, $badges);
             return;
         }
@@ -208,7 +208,7 @@ final class DashboardController extends Controller
                  ORDER BY e.full_name LIMIT 12",
                 [$like, $like, $like]
             );
-            if ($user['role'] === 'HR') {
+            if (Auth::isHrRole((string) ($user['role'] ?? ''))) {
                 $results['departments'] = Database::all(
                     'SELECT d.id, d.name, d.code, bu.name AS unit_name FROM departments d
                      LEFT JOIN business_units bu ON bu.id = d.business_unit_id

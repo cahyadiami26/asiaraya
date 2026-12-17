@@ -20,7 +20,7 @@ final class EmployeeController extends Controller
     private OrgModel $org;
     private DashboardModel $dashboard;
 
-    public const ROLES = ['KARYAWAN', 'HR', 'FIN'];
+    public const ROLES = ['KARYAWAN', 'HR', 'ADMIN', 'FIN'];
     public const STATUSES = ['PKWTT', 'PKWTT (Probation)', 'PKWT', 'PKWT (Harian)', 'Magang', 'Outsourcing'];
     public const TAX_STATUSES = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];
 
