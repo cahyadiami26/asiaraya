@@ -88,6 +88,7 @@ final class SettingsController extends Controller
                 'log_oldest' => (string) (Database::value('SELECT MIN(created_at) FROM activity_logs') ?? ''),
             ],
             'menu'      => Nav::catalog(),
+            'menuRoles' => Nav::ROLE_LABELS,
             'menuStats' => Nav::stats(),
             'menuConfig' => [
                 'file'          => 'app/config/menu.php',
@@ -286,10 +287,7 @@ final class SettingsController extends Controller
         redirect('/settings?tab=email');
     }
 
-    /**
-     * Simpan tampilan menu: item & grup yang dicentang pada form dianggap tampil,
-     * sisanya disimpan sebagai daftar tersembunyi di tabel `settings`.
-     */
+    /** Simpan pilihan tampil/sembunyi menu untuk setiap role. */
     public function saveMenu(): void
     {
         if (!Auth::isHrAdministrator()) {
@@ -297,18 +295,11 @@ final class SettingsController extends Controller
         }
 
         $catalog = Nav::catalog();
-        $groupKeys = [];
-        $itemKeys = [];
-        $lockedItems = Nav::lockedItems();
-        foreach ($catalog as $group) {
-            $groupKeys[] = (string) $group['key'];
-            foreach ($group['items'] as $item) {
-                $itemKeys[] = (string) $item['key'];
-            }
-        }
 
-        // "Kembalikan ke bawaan" → hapus penimpaan, pakai isi app/config/menu.php.
+        // Reset menghapus matriks baru dan format global lama; config kembali
+        // menjadi nilai bawaan untuk seluruh role.
         if (isset($_POST['reset'])) {
+            Settings::forget(Nav::ROLE_VISIBILITY_SETTING);
             Settings::forget('menu_hidden_items');
             Settings::forget('menu_hidden_groups');
             Nav::flush();
@@ -317,33 +308,63 @@ final class SettingsController extends Controller
             redirect('/settings?tab=menu');
         }
 
-        $enabledItems = $this->keyList($_POST['items'] ?? []);
-        $enabledGroups = $this->keyList($_POST['groups'] ?? []);
-
-        // Item terkunci selalu tampil, apa pun isi form.
-        $hiddenItems = array_values(array_diff($itemKeys, array_merge($enabledItems, $lockedItems)));
-        // Grup yang memuat item terkunci tidak boleh disembunyikan.
-        $hiddenGroups = array_values(array_diff(
-            array_diff($groupKeys, $enabledGroups),
-            Nav::lockedGroups()
+        $visibility = [];
+        $visibleItemCells = 0;
+        $hiddenItemCells = 0;
+        $hiddenGroupCells = 0;
+        $itemCount = array_sum(array_map(
+            static fn (array $group): int => count($group['items']),
+            $catalog
         ));
 
-        Settings::set('menu_hidden_items', array_values($hiddenItems), 'menu');
-        Settings::set('menu_hidden_groups', array_values($hiddenGroups), 'menu');
+        foreach (Nav::ROLE_LABELS as $role => $_label) {
+            $enabledGroups = $this->keyList($_POST['menu_visibility_' . $role . '_groups'] ?? []);
+            $enabledItems = $this->keyList($_POST['menu_visibility_' . $role . '_items'] ?? []);
+            $visibility[$role] = ['groups' => [], 'items' => []];
+
+            foreach ($catalog as $group) {
+                $groupKey = (string) $group['key'];
+                $groupVisible = !empty($group['locked']) || in_array($groupKey, $enabledGroups, true);
+                $visibility[$role]['groups'][$groupKey] = $groupVisible;
+                if (!$groupVisible) {
+                    $hiddenGroupCells++;
+                }
+
+                foreach ($group['items'] as $item) {
+                    $itemKey = (string) $item['key'];
+                    // Menu terkunci tetap tampil hanya untuk role yang secara
+                    // default memang memiliki menu tersebut; lock tidak memberi akses baru.
+                    $itemVisible = !empty($item['locked'])
+                        ? Auth::roleMatches($role, (array) $item['roles'])
+                        : in_array($itemKey, $enabledItems, true);
+                    $visibility[$role]['items'][$itemKey] = $itemVisible;
+                    if ($itemVisible) {
+                        $visibleItemCells++;
+                    } else {
+                        $hiddenItemCells++;
+                    }
+                }
+            }
+        }
+
+        // Pengaturan role-spesifik menggantikan format global lama yang berlaku
+        // untuk semua orang. Nilai config tetap menjadi dasar saat reset.
+        Settings::forget('menu_hidden_items');
+        Settings::forget('menu_hidden_groups');
+        Settings::set(Nav::ROLE_VISIBILITY_SETTING, $visibility, 'menu');
         Nav::flush();
 
         Audit::log('settings.menu', 'settings', null, [
-            'hidden_items'  => count($hiddenItems),
-            'hidden_groups' => count($hiddenGroups),
+            'visible_item_cells' => $visibleItemCells,
+            'hidden_item_cells' => $hiddenItemCells,
+            'hidden_group_cells' => $hiddenGroupCells,
+            'roles' => count(Nav::ROLE_LABELS),
         ]);
 
-        $message = count($hiddenItems) === 0
-            ? 'Semua item menu ditampilkan.'
-            : count($hiddenItems) . ' item menu disembunyikan; sisanya tetap tampil.';
-        if ($hiddenGroups) {
-            $message .= ' ' . count($hiddenGroups) . ' grup menu disembunyikan seluruhnya.';
-        }
-        flash('success', $message);
+        $totalCells = $itemCount * count(Nav::ROLE_LABELS);
+        flash('success', 'Visibilitas menu untuk semua role berhasil disimpan. '
+            . $visibleItemCells . ' dari ' . $totalCells . ' kombinasi menu-role aktif; '
+            . $hiddenItemCells . ' disembunyikan.');
         redirect('/settings?tab=menu');
     }
 

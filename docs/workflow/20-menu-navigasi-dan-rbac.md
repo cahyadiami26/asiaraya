@@ -5,19 +5,20 @@
 
 ## 1. Fungsi
 
-* **Katalog menu** terpusat di `app/Core/Nav.php` (12 grup, 60 item; beberapa route
+* **Katalog menu** terpusat di `app/Core/Nav.php` (12 grup, 58 item; beberapa route
   dipakai lebih dari satu peran dengan kunci berbeda) — setiap item punya
   route, label, ikon, daftar `roles`, opsi `badge_key`, `requires_reports`, dan
   kunci khusus untuk route yang dipakai beberapa peran.
-* **Visibilitas dapat dikonfigurasi** tanpa mengubah kode: nilai bawaan di
-  `app/config/menu.php` + penimpaan dari **Pengaturan → Menu Navigasi**
-  (`menu_hidden_items`, `menu_hidden_groups`).
+* **Visibilitas dapat dikonfigurasi per role** tanpa mengubah kode: default
+  di `app/config/menu.php` dan matriks di **Pengaturan → Menu Navigasi**
+  (`menu_visibility_by_role`). Matriks memiliki kolom HR, ADMIN, FIN, dan
+  KARYAWAN; checkbox hanya mengubah visibilitas sidebar, bukan RBAC route.
 * **Badge** jumlah pekerjaan menunggu (cuti, lembur, jadwal, klaim, payroll,
   pengumuman belum dibaca) dihitung `Controller::notificationContext()`.
 * **Penjaga berlapis**: RBAC di router (`roles`), pemeriksaan peran/relasi di
   controller, dan filter data (karyawan hanya data sendiri, atasan hanya timnya).
-* **Menu terkunci**: *Dashboard* dan *Pengaturan* selalu tampil agar HR Administrator tidak
-  kehilangan jalan kembali.
+* **Menu terkunci**: *Dashboard* dan *Pengaturan* tidak dapat dimatikan
+  untuk role yang memang memiliki menu tersebut; lock tidak memberi hak baru.
 
 ## 2. Role yang berperan
 
@@ -38,15 +39,15 @@ Karyawan tetap melihat satu grup **Portal Karyawan**.
 ### 3.1 Pembentukan sidebar
 
 ```text
-Nav::catalog()  ← app/config/menu.php (hidden, hidden_groups, locked)
-        │
-        ├─ Settings::get('menu_hidden_items'|'menu_hidden_groups') → gabungkan
+Nav::catalog()  ← config defaults + menu_visibility_by_role
+        │             (role matrix overrides global legacy settings)
         ▼
 Nav::forUser(user, badges)
-        │ 1. buang grup/item yang tidak memuat role user
-        │ 2. buang item dengan requires_reports bila user bukan HR/Administrator
+        │ 1. evaluasi visibilitas item/grup untuk role terkait
+        │    (nilai item default mengikuti metadata roles; setting dapat mengubah sidebar)
+        │ 2. pertahankan gate RBAC route/controller secara terpisah
+        │ 3. buang item requires_reports bila user bukan HR/Administrator
         │    dan tak punya bawahan (Auth::hasReports)
-        │ 3. buang item/grup yang disembunyikan (kecuali item terkunci)
         │ 4. grup 'portal' dipecah untuk non-KARYAWAN:
         │    Layanan Mandiri (pribadi) + Persetujuan Tim (butuh bawahan)
         │ 5. sisipkan badge + tandai item 'live'
@@ -57,13 +58,16 @@ Nav::forUser(user, badges)
 ### 3.2 Mengubah tampilan menu
 
 ```text
-[HR Administrator] /settings?tab=menu → centang item/grup yang ditampilkan → Simpan
+[HR Administrator] /settings?tab=menu → centang grup/item pada kolom HR, ADMIN, FIN, KARYAWAN
         │
         ▼
-Settings::set('menu_hidden_items', [...]) · Nav::flush()
+Settings::set('menu_visibility_by_role', [...]) · hapus legacy global keys · Nav::flush()
         │
-        └─ [Kembalikan ke bawaan] → Settings::forget(...) → ikut app/config/menu.php
+        └─ [Bawaan Config] → forget matriks + legacy keys → gunakan app/config/menu.php
 ```
+
+Saat matriks belum ada, konfigurasi global legacy tetap berlaku sebagai nilai awal.
+Penyimpanan pertama menyimpan pilihan yang sedang tampil di matriks per role.
 
 ### 3.3 Penegakan hak akses
 
@@ -132,8 +136,10 @@ Berkas: `app/Core/Nav.php`, `app/config/menu.php`, `app/Core/Router.php`,
 
 ## 6. Catatan
 
-* **Menyembunyikan menu bukan pengaman.** URL yang disembunyikan tetap bisa
-  dibuka peran berhak; peran tak berhak tetap ditolak 403 oleh router.
+* **Visibilitas menu bukan pengaman.** Checkbox per role dapat mengubah tautan
+  yang muncul, tetapi tidak mengubah route RBAC. Tautan yang ditampilkan tetap
+  ditolak 403 bila role tidak berhak; URL tersembunyi tetap dapat dibuka oleh
+  role yang memang berhak.
 * `requires_reports` tidak membatasi HR Administrator maupun Administrator:
   keduanya selalu melihat menu persetujuan walau tidak punya bawahan langsung.
 * Saat satu route dipakai beberapa peran, kunci menu dibedakan (mis.

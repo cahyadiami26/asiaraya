@@ -1420,58 +1420,49 @@ tidak ada tabel angka bayangan.
 
 ---
 
-## 2.24 Penyempurnaan 20.1 — Konfigurasi Tampilan Menu (Enable/Disable Item)
+## 2.24 Penyempurnaan 20.1 — Visibilitas Menu per Role
 
-Menu samping dapat dikurangi tanpa menyentuh kode, dari dua tempat:
+Menu samping dapat diatur tanpa menyentuh kode:
 
 1. **Berkas konfigurasi** — `app/config/menu.php` (nilai bawaan untuk semua
    server, ikut di-commit):
 
 ```php
 return [
-    'hidden'        => ['logs.index', 'attendance.settings'], // kunci item
-    'hidden_groups' => ['recruit'],                          // kunci grup
-    'locked'        => ['dashboard', 'settings.index'],       // selalu tampil
+    'hidden'        => ['logs.index', 'attendance.settings'], // default item
+    'hidden_groups' => ['recruit'],                          // default grup
+    'locked'        => ['dashboard', 'settings.index'],       // item terkunci
 ];
 ```
 
-2. **Pengaturan → Menu Navigasi** (`/settings?tab=menu`, HR) — daftar seluruh
-   grup & item dengan kotak centang, khusus untuk kebutuhan operasional tanpa
-   deploy ulang. Pilihan disimpan sebagai JSON di tabel `settings`
-   (`menu_hidden_items`, `menu_hidden_groups`).
+2. **Pengaturan → Menu Navigasi** (`/settings?tab=menu`, HR Administrator)
+   menampilkan tabel dengan satu baris per grup dan item, serta kolom checkbox
+   bagi HR Administrator (`HR`), Administrator (`ADMIN`), Finance (`FIN`), dan
+   Karyawan (`KARYAWAN`). Matriks disimpan sebagai JSON pada `settings`
+   (`menu_visibility_by_role`); setiap role dapat memiliki pilihan berbeda.
 
-* **Kunci item = nama route** (`payroll.index`, `me.payslip`, …). Dua item
-  memakai kunci khusus karena berbagi route dengan peran berbeda:
-  `leave.manage` (Manajemen Cuti — HR) dan `leave.approvals` (Persetujuan Cuti
-  Tim — Karyawan). Kunci grup: `main`, `org`, `hr`, `ops`, `payroll`, `tax`,
-  `recruit`, `performance`, `offboarding`, `comms`, `portal`, `system`.
-* **Bawaan config vs penimpaan** — selama pengaturan aplikasi belum pernah
-  disimpan, isi `app/config/menu.php` yang dipakai. Setelah HR menekan
-  **Simpan Tampilan Menu**, daftar dari tabel `settings` **menimpa** config
-  sepenuhnya. Tombol **Bawaan Config** menghapus penimpaan tersebut.
-* **Item terkunci** — Dashboard, Pengaturan HR & Payroll, dan item pada kunci
-  `locked` di config tidak dapat disembunyikan (agar HR selalu punya jalan
-  kembali ke halaman pengaturan). Grup yang memuat item terkunci (`main`,
-  `system`) otomatis tidak dapat disembunyikan seluruhnya.
-* **Tombol “Tampilkan Semua”** mencentang semua item lalu menyimpan; item yang
-  disembunyikan config ikut dinyalakan kembali (penimpaan).
-* **Hanya tampilan, bukan hak akses** — RBAC tetap berlaku. URL yang
-  disembunyikan tetap bisa dibuka oleh peran yang berhak (mis. `/recruitment`
-  untuk HR) dan tetap ditolak untuk peran lain; menu hanya menyembunyikan
-  tautannya. Setiap penyimpanan dicatat sebagai `settings.menu` pada log
-  aktivitas.
-
-### Catatan teknis
-* `App\Core\Nav` — definisi grup/item kini memakai `key` stabil, ditambah
-  `config()`, `lockedItems()`, `lockedGroups()`, `hiddenItems()`,
-  `hiddenGroups()`, `hasOverride()`, `catalog()`, `stats()`, dan `flush()`.
-  `Nav::forUser()` menyaring item/grup tersembunyi sebelum render.
-* `Settings::forget()` baru untuk menghapus satu kunci pengaturan (dipakai
-  tombol “Bawaan Config”).
-* `SettingsController::saveMenu()` + rute `POST /settings/menu`; tab ketujuh
-  pada halaman pengaturan.
-* Tidak ada perubahan skema basis data (memakai tabel `settings` yang sudah
-  ada), sehingga `Schema::VERSION` tetap **21**.
+* **Nilai awal** — sebelum matriks disimpan, `roles` pada katalog menu menjadi
+  nilai awal visibilitas item, lalu `hidden`/`hidden_groups` pada config
+  menyembunyikan item atau grup untuk semua role. Pengaturan global lama
+  (`menu_hidden_items`, `menu_hidden_groups`) tetap diterapkan sampai HR
+  menyimpan matriks pertama kali; setelah itu matriks per-role menjadi sumber
+  pengaturan, dan tombol **Bawaan Config** menghapus matriks maupun nilai lama.
+* **Kunci menu** — Dashboard, Pengaturan HR & Payroll, serta item pada kunci
+  `locked` tidak dapat dimatikan untuk role yang memang mendapat menu tersebut.
+  Grup yang memuat item terkunci (`main`, `system`) juga tidak dapat dimatikan.
+  Kunci tidak memberikan menu/akses tambahan kepada role yang tidak memilikinya.
+* **Grup dan item** — checkbox grup adalah gerbang tambahan yang menyembunyikan
+  semua item grup tersebut untuk role terkait; checkbox item mengatur tautannya
+  secara individual. Tombol **Tampilkan Semua** mengaktifkan seluruh kombinasi
+  menu-role yang dapat diubah.
+* **Visibilitas bukan hak akses** — pengaturan hanya mengubah sidebar. Route
+  dan controller tetap menegakkan RBAC, sehingga menampilkan tautan untuk role
+  lain tidak memberi izin untuk membuka route. Sebaliknya, menyembunyikan tautan
+  tidak mencabut izin route yang memang dimiliki role tersebut. Pengaturan menu
+  hanya dapat diubah oleh HR Administrator, dan setiap penyimpanan dicatat
+  sebagai `settings.menu` pada log aktivitas.
+* Tidak ada perubahan skema basis data; pengaturan memakai tabel `settings`
+  yang sudah ada. Pengaturan payroll/cut-off tidak terpengaruh.
 
 ---
 

@@ -574,33 +574,33 @@ $pphMethods = [
             <span class="s"><?= number_id($menuStats['groups']) ?> grup navigasi</span>
         </div>
         <div class="mini-stat">
-            <span class="k">Ditampilkan</span>
+            <span class="k">Aktif di Role</span>
             <span class="v" style="color:var(--teal-700)"><?= number_id($menuStats['visible']) ?></span>
-            <span class="s">terlihat pada sidebar</span>
+            <span class="s">kombinasi item dan role tampil</span>
         </div>
         <div class="mini-stat">
             <span class="k">Disembunyikan</span>
             <span class="v" style="color:<?= $menuStats['hidden'] > 0 ? 'var(--amber-600)' : 'var(--muted)' ?>"><?= number_id($menuStats['hidden']) ?></span>
-            <span class="s"><?= number_id($menuStats['hidden_groups']) ?> grup disembunyikan</span>
+            <span class="s"><?= number_id($menuStats['hidden_groups']) ?> kombinasi grup-role nonaktif</span>
         </div>
         <div class="mini-stat">
             <span class="k">Terkunci</span>
             <span class="v"><?= number_id(count($menuConfig['locked'])) ?></span>
-            <span class="s">selalu tampil</span>
+            <span class="s">item tidak dapat dimatikan</span>
         </div>
     </div>
 
     <div class="alert alert-info" style="margin-bottom:14px">
         <?= icon('info') ?>
         <div>
-            Pilihan di bawah hanya mengatur <b>tampilan menu samping</b>. Hak akses data tetap mengikuti peran
-            (HR / FIN / Karyawan), jadi URL yang disembunyikan masih bisa dibuka oleh peran yang berhak.
+            Checklist mengatur <b>visibilitas menu samping per role</b>, bukan hak akses route. Hak akses tetap ditegakkan
+            oleh RBAC pada route/controller; menampilkan tautan tidak memberi izin untuk membukanya.
             Nilai bawaan untuk semua server ada di <span class="mono"><?= e($menuConfig['file']) ?></span>.
             <?php if ($menuConfig['override']): ?>
                 Saat ini <b>pengaturan aplikasi menimpa config</b> (tersimpan di tabel <span class="mono">settings</span>);
-                tekan <b>Bawaan Config</b> untuk kembali memakai isi berkas.
+                tekan <b>Bawaan Config</b> untuk kembali memakai nilai bawaan berkas.
             <?php else: ?>
-                Belum ada penimpaan — menu mengikuti isi berkas config sampai Anda menyimpan pengaturan di halaman ini.
+                Belum ada penimpaan — menu mengikuti config dan role bawaan sampai Anda menyimpan pengaturan di halaman ini.
             <?php endif; ?>
         </div>
     </div>
@@ -609,7 +609,7 @@ $pphMethods = [
         <div class="alert alert-warning" style="margin-bottom:14px">
             <?= icon('alert') ?>
             <div>
-                Config menyembunyikan
+                Nilai bawaan config menyembunyikan
                 <?php if ($menuConfig['hidden_groups']): ?>
                     grup <span class="mono"><?= e(implode(', ', $menuConfig['hidden_groups'])) ?></span>
                 <?php endif; ?>
@@ -617,61 +617,86 @@ $pphMethods = [
                 <?php if ($menuConfig['hidden']): ?>
                     item <span class="mono"><?= e(implode(', ', $menuConfig['hidden'])) ?></span>
                 <?php endif; ?>.
-                Centang lalu simpan bila ingin menampilkannya lagi.
+                Matriks di bawah dapat menimpa nilai bawaan tersebut per role.
             </div>
         </div>
     <?php endif; ?>
 
     <form method="post" action="<?= url('settings/menu') ?>" id="menu-form">
         <?= csrf_field() ?>
-        <div class="flex-col gap-16">
-            <?php foreach ($menu as $group): ?>
-                <section class="card">
-                    <div class="card__head">
-                        <div>
-                            <h2><?= e($group['label'] ?: 'Menu Utama') ?></h2>
-                            <div class="sub">
-                                <?= number_id(count($group['items'])) ?> item
-                                <?php if ($group['roles']): ?>· peran <?= e(implode(' / ', $group['roles'])) ?><?php endif; ?>
-                                <?php if ($group['by_config']): ?>· <span class="badge badge-amber">disembunyikan di config</span><?php endif; ?>
-                            </div>
-                        </div>
-                        <label class="checkbox" style="font-size:11px">
-                            <?php if ($group['locked']): ?>
-                                <input type="hidden" name="groups[]" value="<?= e($group['key']) ?>">
-                                <input type="checkbox" checked disabled>
-                                <span>Grup aktif (terkunci)</span>
-                            <?php else: ?>
-                                <input type="checkbox" name="groups[]" value="<?= e($group['key']) ?>" data-menu-group <?= $group['hidden'] ? '' : 'checked' ?>>
-                                <span>Tampilkan grup</span>
-                            <?php endif; ?>
-                        </label>
-                    </div>
-                    <div class="card__body">
-                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px">
-                            <?php foreach ($group['items'] as $item): ?>
-                                <label class="checkbox" style="font-size:11.5px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
-                                    <?php if ($item['locked']): ?>
-                                        <input type="hidden" name="items[]" value="<?= e($item['key']) ?>">
-                                    <?php endif; ?>
-                                    <input type="checkbox" name="items[]" value="<?= e($item['key']) ?>"
-                                           data-menu-item="<?= e($group['key']) ?>"
-                                           <?= $item['hidden'] ? '' : 'checked' ?>
-                                           <?= $item['locked'] ? 'disabled' : '' ?>>
-                                    <span>
-                                        <b><?= e($item['label']) ?></b>
-                                        <?php if ($item['locked']): ?>
-                                            <span class="badge badge-slate" style="margin-left:4px">terkunci</span>
-                                        <?php endif; ?>
-                                        <span class="muted mono" style="display:block;font-size:9.6px"><?= e($item['key']) ?></span>
-                                        <span class="muted" style="display:block;font-size:9.6px"><?= e(implode(' · ', $item['roles'])) ?><?= $item['by_config'] ? ' · disembunyikan di config' : '' ?></span>
-                                    </span>
-                                </label>
+        <div class="table-wrap menu-visibility-wrap">
+            <table class="data menu-visibility-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Grup / Item Menu</th>
+                        <?php foreach ($menuRoles as $role => $roleLabel): ?>
+                            <th scope="col" class="menu-role-heading">
+                                <span><?= e($role) ?></span>
+                                <small><?= e($roleLabel) ?></small>
+                            </th>
+                        <?php endforeach; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($menu as $group): ?>
+                        <tr class="menu-group-row">
+                            <td>
+                                <div class="menu-group-title">
+                                    <b><?= e($group['label'] ?: 'Menu Utama') ?></b>
+                                    <?php if ($group['locked']): ?><span class="badge badge-slate">terkunci</span><?php endif; ?>
+                                    <?php if ($group['by_config']): ?><span class="badge badge-amber">bawaan config tersembunyi</span><?php endif; ?>
+                                </div>
+                                <small class="muted mono"><?= e($group['key']) ?> · <?= number_id(count($group['items'])) ?> item</small>
+                                <small class="muted menu-group-hint">Matikan grup untuk menyembunyikan semua itemnya pada role tersebut.</small>
+                            </td>
+                            <?php foreach ($menuRoles as $role => $roleLabel): ?>
+                                <td class="menu-role-cell">
+                                    <label class="menu-role-check" title="<?= e(($group['locked'] ? 'Grup terkunci' : 'Tampilkan grup') . ' ' . ($group['label'] ?: 'Menu Utama') . ' untuk ' . $roleLabel) ?>">
+                                        <input type="checkbox"
+                                               name="menu_visibility_<?= e($role) ?>_groups[]"
+                                               value="<?= e($group['key']) ?>"
+                                               aria-label="<?= e(($group['locked'] ? 'Grup terkunci' : 'Tampilkan grup') . ' ' . ($group['label'] ?: 'Menu Utama') . ' untuk ' . $roleLabel) ?>"
+                                               <?= $group['visible_by_role'][$role] ? 'checked' : '' ?>
+                                               <?= $group['locked'] ? 'disabled' : '' ?>
+                                               data-menu-visibility>
+                                    </label>
+                                </td>
                             <?php endforeach; ?>
-                        </div>
-                    </div>
-                </section>
-            <?php endforeach; ?>
+                        </tr>
+                        <?php foreach ($group['items'] as $item): ?>
+                            <tr class="menu-item-row">
+                                <td>
+                                    <div class="menu-item-title">
+                                        <span class="menu-item-indent" aria-hidden="true">↳</span>
+                                        <div>
+                                            <div class="menu-item-name">
+                                                <b><?= e($item['label']) ?></b>
+                                                <?php if ($item['locked']): ?><span class="badge badge-slate">terkunci</span><?php endif; ?>
+                                                <?php if ($item['by_config']): ?><span class="badge badge-amber">bawaan config tersembunyi</span><?php endif; ?>
+                                            </div>
+                                            <small class="muted mono"><?= e($item['key']) ?></small>
+                                            <small class="muted menu-item-default">Default menu: <?= e(implode(' · ', $item['roles'])) ?></small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <?php foreach ($menuRoles as $role => $roleLabel): ?>
+                                    <td class="menu-role-cell">
+                                        <label class="menu-role-check" title="<?= e(($item['locked'] ? 'Item terkunci' : 'Tampilkan menu') . ' ' . $item['label'] . ' untuk ' . $roleLabel) ?>">
+                                            <input type="checkbox"
+                                                   name="menu_visibility_<?= e($role) ?>_items[]"
+                                                   value="<?= e($item['key']) ?>"
+                                                   aria-label="<?= e(($item['locked'] ? 'Item terkunci' : 'Tampilkan menu') . ' ' . $item['label'] . ' untuk ' . $roleLabel) ?>"
+                                                   <?= $item['visible_by_role'][$role] ? 'checked' : '' ?>
+                                                   <?= $item['locked'] ? 'disabled' : '' ?>
+                                                   data-menu-visibility>
+                                        </label>
+                                    </td>
+                                <?php endforeach; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
 
         <div class="form-actions" style="margin-top:14px;gap:8px;flex-wrap:wrap">
@@ -680,7 +705,7 @@ $pphMethods = [
             <button class="btn btn-ghost" type="submit" name="reset" value="1" id="menu-reset">
                 <?= icon('refresh') ?> Bawaan Config
             </button>
-            <span class="small muted" style="margin-left:auto">Perubahan langsung berlaku untuk semua pengguna setelah disimpan.</span>
+            <span class="small muted" style="margin-left:auto">Perubahan berlaku untuk sidebar pengguna role terkait setelah disimpan.</span>
         </div>
     </form>
 
@@ -699,22 +724,12 @@ $pphMethods = [
         var all = document.getElementById('menu-show-all');
         if (all) {
             all.addEventListener('click', function () {
-                form.querySelectorAll('input[data-menu-group], input[data-menu-item]').forEach(function (input) {
+                form.querySelectorAll('input[data-menu-visibility]').forEach(function (input) {
                     if (!input.disabled) { input.checked = true; }
                 });
                 form.requestSubmit();
             });
         }
-        // Grup yang tidak dicentang otomatis meredupkan itemnya sebagai petunjuk visual.
-        form.addEventListener('change', function (event) {
-            var toggle = event.target.closest('input[data-menu-group]');
-            if (!toggle) { return; }
-            var group = toggle.closest('.card');
-            if (!group) { return; }
-            group.querySelectorAll('input[data-menu-item]').forEach(function (input) {
-                input.style.opacity = toggle.checked ? '1' : '.45';
-            });
-        });
     })();
     </script>
 <?php endif; ?>
