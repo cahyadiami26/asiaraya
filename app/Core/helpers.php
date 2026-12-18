@@ -504,6 +504,7 @@ if (!function_exists('role_label')) {
     {
         return match ($role) {
             'HR'       => 'HR Administrator',
+            'ADMIN'    => 'Administrator',
             'FIN'      => 'Finance',
             'KARYAWAN' => 'Karyawan',
             default    => 'Pengguna',
@@ -514,7 +515,7 @@ if (!function_exists('role_label')) {
 if (!function_exists('role_badge')) {
     function role_badge(?string $role): string
     {
-        $map = ['HR' => 'indigo', 'FIN' => 'amber', 'KARYAWAN' => 'slate'];
+        $map = ['HR' => 'indigo', 'ADMIN' => 'teal', 'FIN' => 'amber', 'KARYAWAN' => 'slate'];
         return '<span class="badge badge-' . ($map[$role] ?? 'slate') . '">' . e(role_label($role)) . '</span>';
     }
 }

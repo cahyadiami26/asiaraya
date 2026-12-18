@@ -207,7 +207,7 @@ final class DocumentController extends Controller
         Audit::log('document.upload_self', 'employee_document', $id, ['type' => $data['doc_type']]);
 
         // Beri tahu HR bahwa ada dokumen baru menunggu verifikasi.
-        foreach (Database::all("SELECT id FROM employees WHERE role = 'HR' AND flag = 'ACTIVE'") as $hr) {
+        foreach (Database::all("SELECT id FROM employees WHERE role IN ('HR','ADMIN') AND flag = 'ACTIVE'") as $hr) {
             try {
                 Database::insert('notifications', [
                     'employee_id' => (int) $hr['id'],
@@ -234,6 +234,11 @@ final class DocumentController extends Controller
         if (!$document) {
             flash('error', 'Dokumen tidak ditemukan.');
             redirect('/documents');
+        }
+        // Verifikasi harus dilakukan pihak lain, bukan pemilik dokumen.
+        if ((int) $document['employee_id'] === (int) $this->employeeId()) {
+            flash('error', 'Anda tidak dapat memverifikasi dokumen milik sendiri.');
+            redirect('/documents/' . (int) $id);
         }
 
         $status = strtoupper((string) ($_POST['status'] ?? 'VERIFIED'));

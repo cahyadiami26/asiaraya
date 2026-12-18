@@ -6,25 +6,38 @@ namespace App\Core;
 /**
  * Sidebar navigation definition.
  *
- * Every entry declares the named route it points at and a stable key. Items and
- * groups can be hidden through `app/config/menu.php` (defaults for deployment)
- * or through the in-app setting **Pengaturan → Menu Navigasi**, which stores the
- * hidden keys in the `settings` table. Hiding a menu never changes RBAC: a
- * hidden URL stays reachable for roles that are allowed to open it.
+ * Every entry declares the named route it points at and a stable key. The menu
+ * configuration provides defaults; HR can override visibility per role in the
+ * `settings` table. Menu visibility is presentation only and never changes RBAC:
+ * routes still enforce their own role and permission guards.
  */
 final class Nav
 {
-    /** Item yang tidak boleh disembunyikan (agar HR dapat kembali ke pengaturan). */
+    /** Item yang tidak boleh disembunyikan (agar pengguna dapat kembali ke area utamanya). */
     public const ALWAYS_ON = ['dashboard', 'settings.index'];
+
+    /** Semua role yang ditampilkan pada matriks pengaturan navigasi. */
+    public const ROLE_LABELS = [
+        'HR'       => 'HR Administrator',
+        'ADMIN'    => 'Administrator',
+        'FIN'      => 'Finance',
+        'KARYAWAN' => 'Karyawan',
+    ];
+
+    /** Kunci JSON baru untuk matriks visibilitas per role. */
+    public const ROLE_VISIBILITY_SETTING = 'menu_visibility_by_role';
 
     /** @var array<string,mixed>|null konfigurasi app/config/menu.php (cache per request) */
     private static ?array $config = null;
 
-    /** @var array<int,string>|null cache kunci item yang disembunyikan */
+    /** @var array<int,string>|null cache kunci item yang disembunyikan secara global (legacy) */
     private static ?array $hiddenItems = null;
 
-    /** @var array<int,string>|null cache kunci grup yang disembunyikan */
+    /** @var array<int,string>|null cache kunci grup yang disembunyikan secara global (legacy) */
     private static ?array $hiddenGroups = null;
+
+    /** @var array<string,array{items:array<string,bool>,groups:array<string,bool>}>|null */
+    private static ?array $roleVisibility = null;
 
     /**
      * Definisi menu. `key` dipakai sebagai identitas untuk pengaturan tampilan;
@@ -69,7 +82,7 @@ final class Nav
                 'items' => [
                     ['route' => 'shifts.index', 'label' => 'Jadwal Kerja & Shift', 'icon' => 'calendar', 'roles' => ['HR']],
                     ['route' => 'schedules.index', 'label' => 'Penjadwalan Karyawan', 'icon' => 'calendar-check', 'roles' => ['HR']],
-                    ['route' => 'schedules.requests', 'label' => 'Perubahan Jadwal', 'icon' => 'refresh', 'roles' => ['HR', 'KARYAWAN'], 'badge_key' => 'shift'],
+                    ['route' => 'schedules.requests', 'label' => 'Perubahan Jadwal', 'icon' => 'refresh', 'roles' => ['HR', 'KARYAWAN', 'FIN'], 'badge_key' => 'shift', 'requires_reports' => true],
                     ['route' => 'attendance.live', 'label' => 'Presensi & GPS Live Log', 'icon' => 'map-pin', 'roles' => ['HR'], 'live' => true],
                     ['route' => 'attendance.daily', 'label' => 'Presensi Harian', 'icon' => 'list', 'roles' => ['HR']],
                     ['route' => 'attendance.rekap', 'label' => 'Rekap Presensi Bulanan', 'icon' => 'receipt', 'roles' => ['HR']],
@@ -86,6 +99,8 @@ final class Nav
                 'roles' => ['HR', 'FIN'],
                 'items' => [
                     ['route' => 'payroll.index', 'label' => 'Payroll', 'icon' => 'wallet', 'roles' => ['HR', 'FIN']],
+                    // Antrean persetujuan Finance: periode yang sudah dikirim HR.
+                    ['route' => 'payroll.index', 'key' => 'payroll.approvals', 'label' => 'Persetujuan Payroll', 'icon' => 'check', 'roles' => ['FIN'], 'query' => ['status' => 'SENT_TO_FINANCE'], 'badge_key' => 'payroll'],
                     ['route' => 'components.index', 'label' => 'Komponen Gaji', 'icon' => 'layers', 'roles' => ['HR']],
                     ['route' => 'claims.index', 'label' => 'Klaim & Reimbursement', 'icon' => 'wallet', 'roles' => ['HR', 'FIN'], 'badge_key' => 'claims'],
                     ['route' => 'reports.index', 'label' => 'Laporan', 'icon' => 'receipt', 'roles' => ['HR', 'FIN']],
@@ -146,19 +161,20 @@ final class Nav
             [
                 'key' => 'portal',
                 'label' => 'Portal Karyawan',
-                'roles' => ['KARYAWAN'],
+                'roles' => ['HR', 'FIN', 'KARYAWAN'],
                 'items' => [
-                    ['route' => 'me.profile', 'label' => 'Profil Saya', 'icon' => 'user', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.attendance', 'label' => 'Presensi Saya', 'icon' => 'map-pin', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.schedule', 'label' => 'Jadwal Saya', 'icon' => 'calendar', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.overtime', 'label' => 'Lembur Saya', 'icon' => 'clock', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.leave', 'label' => 'Cuti Saya', 'icon' => 'file', 'roles' => ['KARYAWAN']],
-                    ['route' => 'leave.index', 'key' => 'leave.approvals', 'label' => 'Persetujuan Cuti Tim', 'icon' => 'user', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.claims', 'label' => 'Klaim Saya', 'icon' => 'wallet', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.payslip', 'label' => 'Slip Gaji', 'icon' => 'receipt', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.documents', 'label' => 'Dokumen Saya', 'icon' => 'file', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.career', 'label' => 'Riwayat Jabatan Saya', 'icon' => 'trending', 'roles' => ['KARYAWAN']],
-                    ['route' => 'me.tax', 'label' => 'Bukti Potong Pajak', 'icon' => 'receipt', 'roles' => ['KARYAWAN']],
+                    ['route' => 'me.profile', 'label' => 'Profil Saya', 'icon' => 'user', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.attendance', 'label' => 'Presensi Saya', 'icon' => 'map-pin', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.schedule', 'label' => 'Jadwal Saya', 'icon' => 'calendar', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.overtime', 'label' => 'Lembur Saya', 'icon' => 'clock', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.leave', 'label' => 'Cuti Saya', 'icon' => 'file', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'leave.index', 'key' => 'leave.approvals', 'label' => 'Persetujuan Cuti Tim', 'icon' => 'user', 'roles' => ['KARYAWAN', 'FIN'], 'requires_reports' => true, 'badge_key' => 'leave'],
+                    ['route' => 'overtime.index', 'key' => 'overtime.approvals', 'label' => 'Persetujuan Lembur Tim', 'icon' => 'clock', 'roles' => ['KARYAWAN', 'FIN'], 'requires_reports' => true, 'badge_key' => 'overtime'],
+                    ['route' => 'me.claims', 'label' => 'Klaim Saya', 'icon' => 'wallet', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.payslip', 'label' => 'Slip Gaji', 'icon' => 'receipt', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.documents', 'label' => 'Dokumen Saya', 'icon' => 'file', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.career', 'label' => 'Riwayat Jabatan Saya', 'icon' => 'trending', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
+                    ['route' => 'me.tax', 'label' => 'Bukti Potong Pajak', 'icon' => 'receipt', 'roles' => ['HR', 'FIN', 'KARYAWAN']],
                 ],
             ],
             [
@@ -242,11 +258,10 @@ final class Nav
     }
 
     /**
-     * Item yang disembunyikan.
+     * Daftar global tersembunyi dari config atau pengaturan lama.
      *
-     * Bila pengaturan aplikasi sudah pernah disimpan, nilainya **menimpa**
-     * (bukan digabung dengan) daftar di `app/config/menu.php`; tombol
-     * "Bawaan Config" menghapus penimpaan tersebut.
+     * Tetap dipakai sebagai nilai awal sampai matriks per role pertama kali
+     * disimpan, sehingga instalasi lama mempertahankan pengaturan yang ada.
      *
      * @return array<int,string>
      */
@@ -262,7 +277,7 @@ final class Nav
         return self::$hiddenItems = $keys;
     }
 
-    /** @return array<int,string> grup yang disembunyikan seluruhnya */
+    /** @return array<int,string> grup yang disembunyikan seluruhnya (legacy/default) */
     public static function hiddenGroups(): array
     {
         if (self::$hiddenGroups !== null) {
@@ -275,10 +290,81 @@ final class Nav
         return self::$hiddenGroups = $keys;
     }
 
+    /**
+     * Override eksplisit dari pengaturan menu per role.
+     * Nilai null berarti item/grup mengikuti nilai bawaan (role metadata + config).
+     *
+     * @return array<string,array{items:array<string,bool>,groups:array<string,bool>}>
+     */
+    private static function roleVisibility(): array
+    {
+        if (self::$roleVisibility !== null) {
+            return self::$roleVisibility;
+        }
+
+        $stored = Settings::json(self::ROLE_VISIBILITY_SETTING);
+        $state = [];
+        foreach (self::ROLE_LABELS as $role => $_label) {
+            $roleStored = is_array($stored[$role] ?? null) ? $stored[$role] : [];
+            $state[$role] = ['items' => [], 'groups' => []];
+            foreach (['items', 'groups'] as $type) {
+                $values = is_array($roleStored[$type] ?? null) ? $roleStored[$type] : [];
+                foreach ($values as $key => $visible) {
+                    if (!is_string($key) || trim($key) === '') {
+                        continue;
+                    }
+                    if (is_bool($visible)) {
+                        $state[$role][$type][$key] = $visible;
+                    } elseif (in_array($visible, [0, 1, '0', '1'], true)) {
+                        $state[$role][$type][$key] = (bool) $visible;
+                    }
+                }
+            }
+        }
+
+        return self::$roleVisibility = $state;
+    }
+
+    /** Whether a menu item is visible for a role (independent from route RBAC). */
+    public static function itemVisibleForRole(array $item, string $role): bool
+    {
+        $key = self::itemKey($item);
+        $roleAllowedByDefault = Auth::roleMatches($role, (array) ($item['roles'] ?? []));
+        if (in_array($key, self::lockedItems(), true)) {
+            // A lock prevents hiding, but never grants a role a menu it did not have.
+            return $roleAllowedByDefault;
+        }
+
+        $state = self::roleVisibility();
+        if (array_key_exists($key, $state[$role]['items'] ?? [])) {
+            return $state[$role]['items'][$key];
+        }
+
+        return $roleAllowedByDefault && !in_array($key, self::hiddenItems(), true);
+    }
+
+    /** Whether a whole menu group is visible for a role. */
+    public static function groupVisibleForRole(array $group, string $role): bool
+    {
+        $key = self::groupKey($group);
+        if (in_array($key, self::lockedGroups(), true)) {
+            return true;
+        }
+
+        $state = self::roleVisibility();
+        if (array_key_exists($key, $state[$role]['groups'] ?? [])) {
+            return $state[$role]['groups'][$key];
+        }
+
+        return !in_array($key, self::hiddenGroups(), true);
+    }
+
     /** Apakah pengaturan menu di tabel `settings` sudah menimpa nilai config. */
     public static function hasOverride(): bool
     {
-        return Settings::get('menu_hidden_items') !== null || Settings::get('menu_hidden_groups') !== null;
+        return Settings::get(self::ROLE_VISIBILITY_SETTING) !== null
+            || Settings::get('menu_hidden_items') !== null
+            || Settings::get('menu_hidden_groups') !== null;
     }
 
     /**
@@ -305,6 +391,7 @@ final class Nav
         self::$config = null;
         self::$hiddenItems = null;
         self::$hiddenGroups = null;
+        self::$roleVisibility = null;
     }
 
     public static function itemKey(array $item): string
@@ -348,8 +435,6 @@ final class Nav
      */
     public static function catalog(): array
     {
-        $hiddenItems = self::hiddenItems();
-        $hiddenGroups = self::hiddenGroups();
         $lockedItems = self::lockedItems();
         $lockedGroups = self::lockedGroups();
         $configHidden = self::config()['hidden'];
@@ -358,32 +443,38 @@ final class Nav
         $groups = [];
         foreach (self::groups() as $group) {
             $groupKey = self::groupKey($group);
-            $groupHidden = in_array($groupKey, $hiddenGroups, true);
+            $visibleByRole = [];
+            foreach (self::ROLE_LABELS as $role => $_label) {
+                $visibleByRole[$role] = self::groupVisibleForRole($group, $role);
+            }
+
             $items = [];
             foreach ($group['items'] as $item) {
                 $key = self::itemKey($item);
-                $locked = in_array($key, $lockedItems, true);
-                $hidden = !$locked && in_array($key, $hiddenItems, true);
+                $itemVisibleByRole = [];
+                foreach (self::ROLE_LABELS as $role => $_label) {
+                    $itemVisibleByRole[$role] = self::itemVisibleForRole($item, $role);
+                }
                 $items[] = [
-                    'key'    => $key,
-                    'label'  => (string) $item['label'],
-                    'route'  => (string) $item['route'],
-                    'icon'   => (string) ($item['icon'] ?? 'grid'),
-                    'roles'  => (array) $item['roles'],
-                    'locked' => $locked,
-                    'hidden' => $hidden,
-                    'by_config' => $hidden && in_array($key, $configHidden, true),
+                    'key' => $key,
+                    'label' => (string) $item['label'],
+                    'route' => (string) $item['route'],
+                    'icon' => (string) ($item['icon'] ?? 'grid'),
+                    'roles' => (array) ($item['roles'] ?? []),
+                    'locked' => in_array($key, $lockedItems, true),
+                    'visible_by_role' => $itemVisibleByRole,
+                    'by_config' => in_array($key, $configHidden, true),
                 ];
             }
 
             $groups[] = [
-                'key'    => $groupKey,
-                'label'  => $group['label'],
-                'roles'  => (array) ($group['roles'] ?? []),
+                'key' => $groupKey,
+                'label' => $group['label'],
+                'roles' => (array) ($group['roles'] ?? []),
                 'locked' => in_array($groupKey, $lockedGroups, true),
-                'hidden' => $groupHidden,
-                'by_config' => $groupHidden && in_array($groupKey, $configGroups, true),
-                'items'  => $items,
+                'visible_by_role' => $visibleByRole,
+                'by_config' => in_array($groupKey, $configGroups, true),
+                'items' => $items,
             ];
         }
 
@@ -391,7 +482,7 @@ final class Nav
     }
 
     /**
-     * Ringkasan jumlah item/grup untuk kartu statistik.
+     * Ringkasan jumlah pilihan visibilitas pada matriks role.
      *
      * @return array{items:int,visible:int,hidden:int,groups:int,hidden_groups:int}
      */
@@ -403,24 +494,27 @@ final class Nav
         $hiddenGroups = 0;
         foreach (self::catalog() as $group) {
             $groups++;
-            if ($group['hidden']) {
-                $hiddenGroups++;
-                $items += count($group['items']);
-                continue;
+            foreach ($group['visible_by_role'] as $isVisible) {
+                if (!$isVisible) {
+                    $hiddenGroups++;
+                }
             }
             foreach ($group['items'] as $item) {
                 $items++;
-                if (!$item['hidden']) {
-                    $visible++;
+                foreach (self::ROLE_LABELS as $role => $_label) {
+                    if ($group['visible_by_role'][$role] && $item['visible_by_role'][$role]) {
+                        $visible++;
+                    }
                 }
             }
         }
 
+        $totalCells = $items * count(self::ROLE_LABELS);
         return [
-            'items'         => $items,
-            'visible'       => $visible,
-            'hidden'        => $items - $visible,
-            'groups'        => $groups,
+            'items' => $items,
+            'visible' => $visible,
+            'hidden' => $totalCells - $visible,
+            'groups' => $groups,
             'hidden_groups' => $hiddenGroups,
         ];
     }
@@ -433,28 +527,45 @@ final class Nav
         }
         $role = (string) $user['role'];
         $router = Router::instance();
-        $hiddenItems = self::hiddenItems();
-        $hiddenGroups = self::hiddenGroups();
         $groups = [];
 
         foreach (self::groups() as $group) {
-            if (in_array(self::groupKey($group), $hiddenGroups, true)) {
+            if (!self::groupVisibleForRole($group, $role)) {
                 continue;
             }
             $items = [];
             foreach ($group['items'] as $item) {
-                if (!in_array($role, $item['roles'], true)) {
+                if (!self::itemVisibleForRole($item, $role)) {
                     continue;
                 }
-                if (in_array(self::itemKey($item), $hiddenItems, true)) {
+                // Menu persetujuan tim hanya untuk atasan yang benar-benar punya bawahan;
+                // HR tetap melihat semua menu operasional yang menjadi tugasnya.
+                if (!empty($item['requires_reports']) && !Auth::isHrRole($role) && !Auth::hasReports((int) $user['id'])) {
                     continue;
                 }
                 $ready = $router->has($item['route']);
-                $item['url'] = $ready
+                $query = (array) ($item['query'] ?? []);
+
+                $baseUrl = $ready
                     ? Router::route($item['route'])
                     : url('coming-soon?module=' . rawurlencode($item['label']));
-                $item['path'] = $ready ? $router->path($item['route']) : null;
-                $item['active'] = $ready && $item['path'] !== null && is_path($item['path']);
+                if ($ready && $query) {
+                    $baseUrl .= (str_contains($baseUrl, '?') ? '&' : '?') . http_build_query($query);
+                }
+
+                $path = $ready ? $router->path($item['route']) : null;
+                $queryMatch = true;
+                foreach ($query as $name => $value) {
+                    if ((string) ($_GET[$name] ?? '') !== (string) $value) {
+                        $queryMatch = false;
+                        break;
+                    }
+                }
+
+                $item['url'] = $baseUrl;
+                $item['path'] = $path;
+                $item['query'] = $query;
+                $item['active'] = $ready && $path !== null && is_path($path) && $queryMatch;
                 $item['ready'] = $ready;
                 $item['live'] = (bool) ($item['live'] ?? false);
                 $item['badge'] = isset($item['badge_key']) ? (int) ($badges[$item['badge_key']] ?? 0) : 0;
@@ -463,11 +574,51 @@ final class Nav
             if (!$items) {
                 continue;
             }
-            // Portal karyawan hanya untuk peran KARYAWAN (item lain sudah difilter peran).
+
+            // Grup portal memuat layanan mandiri + persetujuan tim. Untuk peran
+            // non-karyawan (HR/FIN yang juga atasan) keduanya dipisah agar jelas
+            // mana halaman pribadi dan mana antrean persetujuan.
             if (self::groupKey($group) === 'portal' && $role !== 'KARYAWAN') {
+                $selfItems = [];
+                $teamItems = [];
+                foreach ($items as $item) {
+                    if (!empty($item['requires_reports'])) {
+                        $teamItems[] = $item;
+                    } else {
+                        $selfItems[] = $item;
+                    }
+                }
+                if ($selfItems) {
+                    $groups[] = ['label' => 'Layanan Mandiri', 'items' => $selfItems];
+                }
+                if ($teamItems) {
+                    $groups[] = ['label' => 'Persetujuan Tim', 'items' => $teamItems];
+                }
                 continue;
             }
+
             $groups[] = ['label' => $group['label'], 'items' => $items];
+        }
+
+        // Item dengan filter query (mis. "Persetujuan Payroll") lebih spesifik
+        // daripada item umum di path yang sama ("Payroll"); hanya yang spesifik
+        // ditandai aktif agar tidak ada dua menu yang menyala bersamaan.
+        $specificPaths = [];
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                if (!empty($item['active']) && !empty($item['query'])) {
+                    $specificPaths[(string) $item['path']] = true;
+                }
+            }
+        }
+        if ($specificPaths) {
+            foreach ($groups as $gi => $group) {
+                foreach ($group['items'] as $ii => $item) {
+                    if (!empty($item['active']) && empty($item['query']) && isset($specificPaths[(string) $item['path']])) {
+                        $groups[$gi]['items'][$ii]['active'] = false;
+                    }
+                }
+            }
         }
 
         return $groups;
