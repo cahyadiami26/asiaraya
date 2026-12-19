@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * Google Workspace (OAuth 2.0 / OpenID Connect) sign-in.
+ * Google OAuth 2.0 / OpenID Connect sign-in for any verified email domain.
  *
  * Uses the authorisation-code flow against Google's endpoints with PHP streams
  * (curl when available). Employees are matched on their registered company
@@ -46,6 +46,8 @@ final class GoogleAuth
 
     public static function authUrl(string $state): string
     {
+        // Do not send Google's `hd` hint: authorization is based on the verified
+        // email matching an active employee, regardless of its domain.
         $params = [
             'client_id'     => self::clientId(),
             'redirect_uri'  => self::redirectUri(),
@@ -54,18 +56,9 @@ final class GoogleAuth
             'state'         => $state,
             'access_type'   => 'online',
             'prompt'        => 'select_account',
-            'hd'            => self::workspaceDomain(),
         ];
         $params = array_filter($params, static fn ($v) => $v !== null && $v !== '');
         return self::AUTH_ENDPOINT . '?' . http_build_query($params);
-    }
-
-    /** Restrict to the company Workspace domain when configured. */
-    private static function workspaceDomain(): string
-    {
-        $email = (string) (Settings::get('company_email') ?: '');
-        $domain = substr((string) strrchr($email, '@'), 1);
-        return $domain ?: '';
     }
 
     public static function fetchProfile(string $code): ?array

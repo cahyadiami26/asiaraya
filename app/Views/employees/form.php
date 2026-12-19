@@ -75,8 +75,8 @@ $photo = $isEdit ? ($employee['photo'] ?? null) : null;
                             <span class="hint" id="code-hint"><?= $isEdit ? 'Ubah hanya jika diperlukan.' : 'Dibuat otomatis dari format ID dan business unit — ikut berubah saat unit/departemen diganti.' ?></span>
                         </div>
                         <div class="field">
-                            <label>Email Perusahaan <span class="req">*</span></label>
-                            <input class="input" type="email" name="email" value="<?= e($val('email')) ?>" required maxlength="150" placeholder="nama@asiaraya.co.id">
+                            <label>Email untuk Login <span class="req">*</span></label>
+                            <input class="input" type="email" name="email" value="<?= e($val('email')) ?>" required maxlength="150" placeholder="nama@domain.com">
                             <span class="hint">Digunakan untuk login (termasuk Google Sign-In).</span>
                             <?= $err('email') ?>
                         </div>

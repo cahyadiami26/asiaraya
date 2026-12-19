@@ -99,8 +99,8 @@ $activeUnitLabel = setting('company_city', 'Bandar Lampung');
                 </svg>
             </span>
             <span class="google-btn__text">
-                <b>Masuk dengan Google Workspace</b>
-                <span>Gunakan alamat surel resmi <?= e(explode('@', $company['email'])[1] ?? 'asiaraya.co.id') ?></span>
+                <b>Masuk dengan Google</b>
+                <span>Gunakan email Google yang terdaftar di data karyawan</span>
             </span>
             <?= icon('arrow-right') ?>
         </a>
@@ -113,14 +113,14 @@ $activeUnitLabel = setting('company_city', 'Bandar Lampung');
             <div class="auth-field">
                 <div class="auth-label-row">
                     <label class="small" for="identifier" style="font-weight:650;color:var(--ink-2)">
-                        NIK / Username / Email Perusahaan <span style="color:var(--rose-500)">*</span>
+                        NIK / Username / Email <span style="color:var(--rose-500)">*</span>
                     </label>
                     <span>Format: ARG-XXXX-XXXX</span>
                 </div>
                 <div class="input-group" style="margin-top:5px">
                     <?= icon('user') ?>
                     <input class="input" type="text" id="identifier" name="identifier" required autocomplete="username"
-                           value="<?= e($oldIdentifier) ?>" placeholder="Contoh: ARG-JKT-0421 atau email@asiaraya.co.id"
+                           value="<?= e($oldIdentifier) ?>" placeholder="Contoh: ARG-JKT-0421 atau email@domain.com"
                            style="padding-left:38px">
                 </div>
                 <div class="hint" style="margin-top:4px;font-size:10.8px;color:var(--muted)">

@@ -147,14 +147,19 @@ cp database/demo-preview.sqlite storage/database.sqlite
   `storage/logs/mail.log`, tidak dikirim ke alamat asli. Isi kredensial SMTP
   sungguhan di **Pengaturan → Email** bila ingin pengiriman nyata.
 
-### 2.3 Login dengan Google Workspace
-1. Buat OAuth Client (Web application) di Google Cloud Console.
-2. Authorized redirect URI: `https://domain-anda/login/google/callback`.
-3. Isi `google_client_id` & `google_client_secret` pada `app/config/env.php`
-   atau melalui halaman **Pengaturan HR & Payroll**.
-4. Pemetaan akun memakai **field email karyawan** — user Google hanya bisa masuk
-   bila emailnya terdaftar pada tabel `employees` dengan flag `ACTIVE`.
-   Domain Workspace perusahaan otomatis dibatasi melalui parameter `hd`.
+### 2.3 Login dengan Google (semua domain)
+1. Siapkan layar izin OAuth dan pilih audiens **External** bila karyawan memakai akun
+   Google di luar domain Workspace perusahaan. Saat status masih *Testing*, masukkan
+   akun penguji di daftar **Test users**.
+2. Buat OAuth Client bertipe **Web application**. Daftarkan URI callback HTTPS penuh,
+   misalnya `https://domain-anda/login/google/callback` (harus sama persis dengan
+   `HRIS_GOOGLE_REDIRECT_URI` pada server).
+3. Simpan Client ID pada **Pengaturan HR & Payroll → Integrasi & Login**. Simpan
+   Client Secret dan redirect URI di environment server (`HRIS_GOOGLE_CLIENT_SECRET`
+   dan `HRIS_GOOGLE_REDIRECT_URI`); jangan commit secret ke repository.
+4. Akun Google dari **domain mana pun** dapat digunakan. Login hanya berhasil bila
+   email Google terverifikasi cocok dengan `employees.email` karyawan berstatus
+   `ACTIVE`; akun tidak dibuat otomatis.
 
 ---
 

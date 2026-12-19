@@ -104,8 +104,9 @@ Berkas pendukung: `app/Core/Auth.php`, `app/Core/GoogleAuth.php`,
 * Email reset kata sandi dikirim lewat **antrean email** (status & riwayat di
   `/mail`); bila SMTP belum aktif, tautan tetap dicatat di
   `storage/logs/password-reset.log`. Lihat [21-antrean-email.md](21-antrean-email.md).
-* Google SSO memakai email sebagai kunci — HR **wajib** memakai email perusahaan
-  yang benar saat membuat karyawan.
+* Google SSO menerima domain apa pun, tetapi email akun Google harus terverifikasi
+  dan sama dengan `employees.email` milik karyawan aktif. HR perlu memastikan alamat
+  tersebut benar saat membuat atau memperbarui data karyawan.
 * Semua percobaan login (berhasil/gagal) dan reset kata sandi tercatat di log
   aktivitas HR.
 * Aplikasi Android memakai jalur token terpisah (`/api/v1/auth/*`), lihat

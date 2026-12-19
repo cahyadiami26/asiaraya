@@ -92,7 +92,7 @@ final class AuthController extends Controller
     public function googleRedirect(): void
     {
         if (!GoogleAuth::isConfigured()) {
-            flash('warning', 'Login Google belum dikonfigurasi. Hubungi HR/IT untuk mengaktifkan integrasi Google Workspace.');
+            flash('warning', 'Login Google belum dikonfigurasi. Hubungi HR/IT untuk mengaktifkan integrasi Google.');
             redirect('/login');
         }
         $state = bin2hex(random_bytes(16));
@@ -128,7 +128,7 @@ final class AuthController extends Controller
             redirect('/login');
         }
 
-        flash('success', 'Berhasil masuk dengan Google Workspace sebagai ' . $user['full_name'] . '.');
+        flash('success', 'Berhasil masuk dengan Google sebagai ' . $user['full_name'] . '.');
         redirect('/dashboard');
     }
 

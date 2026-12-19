@@ -47,9 +47,9 @@
                             <input class="input" value="<?= e($employee['full_name']) ?>" disabled>
                         </div>
                         <div class="field">
-                            <label>Email Perusahaan</label>
+                            <label>Email untuk Login</label>
                             <input class="input" name="email" value="<?= e($employee['email']) ?>" readonly>
-                            <span class="hint">Terhubung dengan Google Workspace untuk login.</span>
+                            <span class="hint">Alamat ini dicocokkan dengan akun Google terverifikasi saat login.</span>
                         </div>
                         <div class="field">
                             <label>Nomor HP <span class="req">*</span></label>
