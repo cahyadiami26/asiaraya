@@ -21,7 +21,7 @@ $unitLabel = trim((string) ($unit['name'] ?? '')) !== '' ? (string) $unit['name'
 $unitMoved = ($unit['period_name'] ?? '') !== '' && $unit['period_name'] !== $unitLabel;
 $rows = max(count($benefits), count($deductions));
 $qrSrc = $qrPath ? 'file://' . $qrPath : null;
-$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
+$brandLogo = company_logo_data_uri();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -91,7 +91,7 @@ $brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
         <tr>
             <td style="width:62%">
                 <table class="brand-lockup"><tr>
-                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td class="brand-lockup__logo"><?php if ($brandLogo !== ''): ?><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""><?php endif; ?></td>
                     <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="unit-strip">

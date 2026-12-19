@@ -155,7 +155,7 @@ final class AuthApiController extends ApiController
                 'address' => (string) setting('company_address', ''),
                 'phone'   => (string) setting('company_phone', ''),
                 'email'   => (string) setting('company_email', ''),
-                'logo_url' => $this->mediaUrl((string) setting('company_logo', '')) ?: null,
+                'logo_url' => company_logo_url() ?: null,
             ],
             'employee' => $this->employeePayload($user),
             'features' => [

@@ -13,6 +13,9 @@ $unread = $unreadNotifications ?? 0;
     </form>
 
     <div class="topbar__right">
+        <button type="button" class="btn btn-outline btn-sm pwa-install-action hidden" data-pwa-install aria-label="Pasang aplikasi HRIS">
+            <?= icon('download') ?> <span>Pasang aplikasi</span>
+        </button>
         <div class="dropdown hide-sm">
             <button type="button" class="icon-btn" data-dropdown aria-haspopup="true" aria-label="Notifikasi" data-bell>
                 <?= icon('bell') ?>

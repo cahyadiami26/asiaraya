@@ -17,10 +17,13 @@ if ($valid) {
     $parts = preg_split('/\s+/', trim((string) $item['employee_name'])) ?: [];
     $masked = trim((string) ($parts[0] ?? '') . ' ' . (isset($parts[1]) ? mb_substr((string) $parts[1], 0, 1) . '.' : ''));
 }
+$companyLogoUrl = company_logo_url();
 ?>
 <main class="auth-main" style="max-width:560px;margin:0 auto;padding:34px 18px 48px">
     <div class="flex" style="gap:10px;align-items:center;margin-bottom:18px">
-        <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
+        <div class="brand-mark">
+            <?php if ($companyLogoUrl !== ''): ?><img src="<?= e($companyLogoUrl) ?>" alt="Logo perusahaan"><?php else: ?><?= icon('building') ?><?php endif; ?>
+        </div>
         <div class="brand-text">
             <b><?= e($company) ?></b>
             <span>Verifikasi Dokumen Payroll</span>

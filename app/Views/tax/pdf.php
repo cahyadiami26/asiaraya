@@ -16,7 +16,7 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
 $nomor = (string) ($slip['slip_number'] ?? '1.1-' . $year . '-DRAFT');
 $issuedAt = $slip ? tanggal((string) $slip['issued_at']) : tanggal(date('Y-m-d'));
 $diff = (float) $calc['tax_diff'];
-$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
+$brandLogo = company_logo_data_uri();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -80,7 +80,7 @@ $brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
         <tr>
             <td style="width:62%">
                 <table class="brand-lockup"><tr>
-                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td class="brand-lockup__logo"><?php if ($brandLogo !== ''): ?><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""><?php endif; ?></td>
                     <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">

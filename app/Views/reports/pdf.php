@@ -34,7 +34,7 @@ $fmt = static function ($value, int $index) use ($moneyCols, $percentCols): stri
     return (string) $value;
 };
 $colCount = max(1, count($header));
-$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
+$brandLogo = company_logo_data_uri();
 $isTotalRow = static function (array $row): bool {
     foreach ($row as $cell) {
         if (is_string($cell) && strtoupper($cell) === 'TOTAL') {
@@ -93,7 +93,7 @@ $isTotalRow = static function (array $row): bool {
         <tr>
             <td style="width:65%">
                 <table class="brand-lockup"><tr>
-                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td class="brand-lockup__logo"><?php if ($brandLogo !== ''): ?><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""><?php endif; ?></td>
                     <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">

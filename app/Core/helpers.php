@@ -82,6 +82,96 @@ if (!function_exists('upload_url')) {
     }
 }
 
+if (!function_exists('company_logo_path')) {
+    /** Resolve only the configured company logo from its private upload folder. */
+    function company_logo_path(): ?string
+    {
+        static $resolved = false;
+        static $path = null;
+        if ($resolved) {
+            return $path;
+        }
+        $resolved = true;
+
+        $relative = str_replace(chr(92), '/', trim((string) setting('company_logo', '')));
+        if ($relative === '' && Database::tableExists('companies')) {
+            $relative = str_replace(chr(92), '/', trim((string) (Database::value('SELECT logo FROM companies ORDER BY id LIMIT 1') ?? '')));
+        }
+        if ($relative === '' || str_contains($relative, '..')
+            || !preg_match('#^company/[a-z0-9._-]+\\.(?:png|jpe?g|webp)$#i', $relative)) {
+            return null;
+        }
+
+        $uploadRoot = realpath((string) config('upload_path'));
+        if ($uploadRoot === false) {
+            return null;
+        }
+        $companyRoot = realpath($uploadRoot . '/company');
+        $candidate = realpath($uploadRoot . '/' . $relative);
+        $uploadPrefix = rtrim($uploadRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if ($companyRoot === false || $candidate === false
+            || !str_starts_with($companyRoot, $uploadPrefix)
+            || !str_starts_with($candidate, $companyRoot . DIRECTORY_SEPARATOR)
+            || !is_file($candidate)) {
+            return null;
+        }
+
+        $info = @getimagesize($candidate);
+        if (!is_array($info) || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return null;
+        }
+
+        return $path = $candidate;
+    }
+}
+
+if (!function_exists('company_logo_data_uri')) {
+    /** Embed the private upload for renderers such as Dompdf, which cannot use the authenticated media route. */
+    function company_logo_data_uri(): string
+    {
+        $path = company_logo_path();
+        if ($path === null) {
+            return '';
+        }
+        $info = @getimagesize($path);
+        if (!is_array($info) || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return '';
+        }
+        $bytes = @file_get_contents($path);
+        return is_string($bytes) ? 'data:' . $info['mime'] . ';base64,' . base64_encode($bytes) : '';
+    }
+}
+
+if (!function_exists('company_logo_version')) {
+    function company_logo_version(): string
+    {
+        $path = company_logo_path();
+        if ($path === null) {
+            return '';
+        }
+        $hash = @hash_file('sha256', $path);
+        return is_string($hash) ? substr($hash, 0, 16) : (string) filemtime($path);
+    }
+}
+
+if (!function_exists('company_logo_url')) {
+    function company_logo_url(): string
+    {
+        return company_logo_path() === null ? '' : url('company/logo?v=' . rawurlencode(company_logo_version()));
+    }
+}
+
+if (!function_exists('company_logo_icon_url')) {
+    function company_logo_icon_url(int $size): string
+    {
+        if (!in_array($size, [32, 192, 512], true)) {
+            return '';
+        }
+        $version = company_logo_version() ?: 'placeholder-v1';
+        return url('company/logo/icon/' . $size . '?v=' . rawurlencode($version));
+    }
+}
+
 if (!function_exists('current_path')) {
     function current_path(): string
     {

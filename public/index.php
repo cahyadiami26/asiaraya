@@ -28,6 +28,7 @@ use App\Controllers\AttendanceController;
 use App\Controllers\BpjsController;
 use App\Controllers\CareerController;
 use App\Controllers\AuthController;
+use App\Controllers\BrandController;
 use App\Controllers\ComponentController;
 use App\Controllers\DashboardController;
 use App\Controllers\DocumentController;
@@ -58,6 +59,9 @@ use App\Core\Router;
 $router = Router::instance();
 
 /* ------------------------------------------------------------------ Public */
+$router->get('/manifest.webmanifest', [BrandController::class, 'manifest'], ['auth' => false, 'csrf' => false, 'name' => 'manifest']);
+$router->get('/company/logo', [BrandController::class, 'logo'], ['auth' => false, 'csrf' => false, 'name' => 'company.logo']);
+$router->get('/company/logo/icon/{size}', [BrandController::class, 'icon'], ['auth' => false, 'csrf' => false, 'name' => 'company.logo.icon']);
 $router->get('/login', [AuthController::class, 'showLogin'], ['auth' => false, 'csrf' => false, 'name' => 'login']);
 $router->post('/login', [AuthController::class, 'login'], ['auth' => false, 'name' => 'login.post']);
 $router->get('/login/google', [AuthController::class, 'googleRedirect'], ['auth' => false, 'csrf' => false, 'name' => 'login.google']);

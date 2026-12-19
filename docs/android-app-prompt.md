@@ -487,9 +487,10 @@ Untuk setiap layar: endpoint, isi, keadaan, dan **kriteria penerimaan**.
 - Terima input `hris.asiaraya.co.id`, `https://…`, atau URL dengan sub-path
   (`https://domain/asiaraya`) — normalisasi ke skema `https`.
 - **URL relatif dari server** (`photo_url`, `attachment_url`, `receipt_url`,
-  `download_url`, `logo_url` — semuanya berbentuk `/media/…` atau `/api/v1/…`)
-  harus diresolusi terhadap origin server yang aktif, bukan terhadap base URL
-  API. Buat helper `resolveServerUrl(path)`.
+  `download_url`, `logo_url`) harus diresolusi terhadap origin server yang aktif,
+  bukan terhadap base URL API. Berkas unggahan lain memakai `/media/…`; `logo_url`
+  menunjuk ke `/company/logo` agar logo Pengaturan Perusahaan dapat dimuat tanpa
+  membuka akses publik ke unggahan lain. Buat helper `resolveServerUrl(path)`.
 - **Debug build** boleh `http://` (untuk server lokal) dan `cleartextTrafficPermitted`
   hanya untuk host loopback/LAN; **release build** wajib HTTPS (tolak `http://`
   dengan pesan “Alamat server harus HTTPS.”).

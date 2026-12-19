@@ -5,11 +5,14 @@
  * @var string $token, $email
  */
 $companyName = setting('company_name', 'PT Asia Raya Group');
+$companyLogoUrl = company_logo_url();
 $error = \App\Core\Session::pull('login_error');
 ?>
 <header class="auth-top">
     <div class="auth-brand">
-        <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
+        <div class="brand-mark">
+            <?php if ($companyLogoUrl !== ''): ?><img src="<?= e($companyLogoUrl) ?>" alt="Logo perusahaan"><?php else: ?><?= icon('building') ?><?php endif; ?>
+        </div>
         <div class="brand-text">
             <b><?= e($companyName) ?></b>
             <span>Enterprise HRIS Gateway</span>

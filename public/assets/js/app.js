@@ -265,10 +265,75 @@
     });
   }
 
-  /* ---------- service worker ---------- */
+  /* ---------- PWA install + network status (available across the app) ---------- */
+  var installPrompt = null;
+  var installButtons = document.querySelectorAll('[data-pwa-install]');
+  var offlineBanners = document.querySelectorAll('[data-pwa-offline]');
+
+  function showInstallButtons(show) {
+    installButtons.forEach(function (button) {
+      button.classList.toggle('hidden', !show);
+      button.setAttribute('aria-hidden', show ? 'false' : 'true');
+    });
+  }
+
+  function isStandaloneApp() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+  }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    if (isStandaloneApp()) { return; }
+    event.preventDefault();
+    installPrompt = event;
+    showInstallButtons(true);
+  });
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-pwa-install]');
+    if (!button || !installPrompt) { return; }
+    event.preventDefault();
+
+    var prompt = installPrompt;
+    installPrompt = null;
+    button.disabled = true;
+    try {
+      prompt.prompt();
+      if (prompt.userChoice && typeof prompt.userChoice.then === 'function') {
+        prompt.userChoice.then(function () {
+          showInstallButtons(false);
+        }).catch(function () {
+          showInstallButtons(false);
+        });
+      } else {
+        showInstallButtons(false);
+      }
+    } catch (error) {
+      showInstallButtons(false);
+    }
+    setTimeout(function () { button.disabled = false; }, 800);
+  });
+
+  window.addEventListener('appinstalled', function () {
+    installPrompt = null;
+    showInstallButtons(false);
+  });
+
+  function updateOfflineStatus() {
+    var offline = window.navigator.onLine === false;
+    offlineBanners.forEach(function (banner) {
+      banner.classList.toggle('hidden', !offline);
+      banner.setAttribute('aria-hidden', offline ? 'false' : 'true');
+    });
+  }
+  window.addEventListener('online', updateOfflineStatus);
+  window.addEventListener('offline', updateOfflineStatus);
+  updateOfflineStatus();
+
+  /* ---------- service worker: shared by every application route ---------- */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register((window.HRIS_BASE || '') + '/sw.js').catch(function () { /* offline mode optional */ });
+      navigator.serviceWorker.register((window.HRIS_BASE || '') + '/sw.js').catch(function () { /* progressive enhancement: app still works online */ });
     });
   }
 

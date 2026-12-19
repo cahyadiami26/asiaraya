@@ -231,6 +231,11 @@ cp database/demo-preview.sqlite storage/database.sqlite
 
 ## 2.6 Modul Batch 4 — Presensi
 
+### PWA seluruh aplikasi
+* Layout aplikasi dan autentikasi memakai manifest serta service worker bersama; saat dipasang, aplikasi dimulai dari Dashboard dan tetap memakai sidebar role-aware seperti di web. Ikon PWA mengikuti logo dari Pengaturan Perusahaan, dengan ikon gedung generik hanya sebagai fallback sebelum logo diunggah.
+* Tombol **Pasang aplikasi** tampil di topbar/menu mobile ketika browser mendukung pemasangan. Shortcut PWA mengikuti navigasi cepat yang juga tampil pada halaman Presensi: Beranda, Presensi, Jadwal, Cuti, dan Slip Gaji.
+* Service worker mencakup seluruh route aplikasi, menyimpan aset statis dan halaman offline generik, tetapi tidak menyimpan halaman HTML berisi data karyawan, API, PDF, atau unggahan. Saat jaringan terputus, route menampilkan fallback offline dan aksi tetap membutuhkan koneksi.
+
 ### Presensi Saya (`/me/attendance`) — PWA
 * Halaman mobile-first: jam live, shift hari ini, radius geofence unit, dan tombol
   **Check In / Check Out** yang aktif hanya bila syarat terpenuhi.
@@ -2080,8 +2085,8 @@ public/
   cron.php               # entry penjadwal untuk crontab server (CLI/HTTP bertoken)
   install.php            # wizard instalasi
   assets/{css,js,img}    # design system, progressive enhancement, aset visual
-  manifest.webmanifest   # PWA
-  sw.js                  # service worker (offline shell aset)
+  sw.js                  # service worker (offline shell aset + logo perusahaan)
+                           # PWA manifest disajikan dinamis di /manifest.webmanifest
 vendor/                  # dompdf 3.1.6 + font/svg/html5 libs & phpqrcode (manual, tanpa Composer)
 docs/
   openapi.yaml           # spesifikasi REST API /api/v1 (OpenAPI 3.1)

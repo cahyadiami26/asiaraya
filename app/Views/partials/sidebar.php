@@ -1,10 +1,13 @@
 <?php
 /** @var array $navGroups */
 $companyName = setting('company_name', 'PT Asia Raya Group');
+$companyLogoUrl = company_logo_url();
 ?>
 <aside class="sidebar" id="sidebar">
     <div class="sidebar__brand">
-        <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
+        <div class="brand-mark">
+            <?php if ($companyLogoUrl !== ''): ?><img src="<?= e($companyLogoUrl) ?>" alt="Logo perusahaan"><?php else: ?><?= icon('building') ?><?php endif; ?>
+        </div>
         <div class="brand-text">
             <b><?= e(str_replace('PT ', '', $companyName)) ?></b>
             <span>Enterprise HRIS</span>
