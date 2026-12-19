@@ -40,7 +40,7 @@ $companyLogoUrl = company_logo_url();
             <img src="<?= asset('img/office-hero.jpg') ?>" alt="Pusat operasional digital Asia Raya">
             <div class="auth-visual__overlay">
                 <span class="kicker">Pusat Operasional Digital</span>
-                <b>Menara Asia Raya, Mega Kuningan Jakarta</b>
+                <b>Bandar Lampung, Indonesia</b>
             </div>
         </div>
 
