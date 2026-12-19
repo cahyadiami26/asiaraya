@@ -1,6 +1,14 @@
-/* HRIS Asia Raya — offline shell (attendance PWA). */
-var CACHE = 'asiaraya-hris-v1';
-var ASSETS = ['./assets/css/app.css', './assets/js/app.js', './assets/img/favicon.svg'];
+// HRIS Asia Raya — offline shell and brand assets.
+var CACHE = 'asiaraya-hris-v2';
+var ASSETS = [
+  './assets/css/app.css',
+  './assets/js/app.js',
+  './assets/img/favicon.svg',
+  './assets/img/favicon-32.png',
+  './assets/img/logo-aspara.png',
+  './assets/img/icon-192.png',
+  './assets/img/icon-512.png'
+];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));

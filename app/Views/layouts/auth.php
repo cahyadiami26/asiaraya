@@ -12,8 +12,9 @@ $flashMessages = \App\Core\Session::flashes();
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0b2135">
     <title><?= e($title ?? 'Masuk') ?> · <?= e(setting('company_name', 'PT Asia Raya Group')) ?> HRIS</title>
-    <link rel="icon" href="<?= asset('img/favicon.svg') ?>" type="image/svg+xml">
-    <link rel="stylesheet" href="<?= asset('css/app.css') ?>?v=<?= APP_BUILD ?>">
+    <link rel="icon" href="<?= asset('img/favicon.svg') ?>?v=<?= APP_BUILD ?>-aspara" type="image/svg+xml">
+    <link rel="icon" href="<?= asset('img/favicon-32.png') ?>" type="image/png" sizes="32x32">
+    <link rel="stylesheet" href="<?= asset('css/app.css') ?>?v=<?= APP_BUILD ?>-aspara">
 </head>
 <body class="auth-body">
 <?php if ($flashMessages): ?>

@@ -11,7 +11,7 @@ $activeUnitLabel = setting('company_city', 'Bandar Lampung');
 ?>
 <header class="auth-top">
     <div class="auth-brand">
-        <div class="brand-mark"><?= icon('layers') ?></div>
+        <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
         <div class="brand-text">
             <b><?= e($company['name']) ?></b>
             <span>Enterprise HRIS Gateway</span>

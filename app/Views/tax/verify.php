@@ -15,7 +15,7 @@ if ($valid) {
 ?>
 <main class="auth-main" style="max-width:600px;margin:0 auto;padding:34px 18px 48px">
     <div class="flex" style="gap:10px;align-items:center;margin-bottom:18px">
-        <div class="brand-mark"><?= icon('shield') ?></div>
+        <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
         <div class="brand-text">
             <b><?= e((string) setting('company_name', 'PT Asia Raya Group')) ?></b>
             <span>Verifikasi Bukti Potong PPh 21</span>

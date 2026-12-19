@@ -21,9 +21,10 @@ $flashMessages = Session::flashes();
     <meta name="description" content="HRIS Enterprise PT Asia Raya Group — presensi geofence, jadwal shift, cuti, lembur, dan payroll.">
     <title><?= e($pageTitle ?? 'Dashboard') ?> · <?= e(setting('company_name', config('app_name'))) ?></title>
     <link rel="manifest" href="<?= url('manifest.webmanifest') ?>">
-    <link rel="icon" href="<?= asset('img/favicon.svg') ?>" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="<?= asset('img/icon-192.png') ?>">
-    <link rel="stylesheet" href="<?= asset('css/app.css') ?>?v=<?= APP_BUILD ?>">
+    <link rel="icon" href="<?= asset('img/favicon.svg') ?>?v=<?= APP_BUILD ?>-aspara" type="image/svg+xml">
+    <link rel="icon" href="<?= asset('img/favicon-32.png') ?>" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="<?= asset('img/icon-192.png') ?>" sizes="192x192">
+    <link rel="stylesheet" href="<?= asset('css/app.css') ?>?v=<?= APP_BUILD ?>-aspara">
     <?= $head ?? '' ?>
 </head>
 <body>

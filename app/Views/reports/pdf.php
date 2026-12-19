@@ -34,6 +34,7 @@ $fmt = static function ($value, int $index) use ($moneyCols, $percentCols): stri
     return (string) $value;
 };
 $colCount = max(1, count($header));
+$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
 $isTotalRow = static function (array $row): bool {
     foreach ($row as $cell) {
         if (is_string($cell) && strtoupper($cell) === 'TOTAL') {
@@ -56,6 +57,10 @@ $isTotalRow = static function (array $row): bool {
         .head { border-bottom: 2px solid #0f766e; padding-bottom: 8px; }
         .head table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
+        .brand-lockup { width: 100%; border-collapse: collapse; }
+        .brand-lockup td { vertical-align: middle !important; padding: 0; }
+        .brand-lockup__logo { width: 58px; padding-right: 10px !important; }
+        .brand-logo { display: block; width: 48px; height: auto; }
         .brand { font-size: 12.5pt; font-weight: bold; color: #0b2135; }
         .brand-sub { font-size: 7pt; color: #64748b; margin-top: 2px; line-height: 1.45; }
         .doc { text-align: right; }
@@ -87,12 +92,17 @@ $isTotalRow = static function (array $row): bool {
     <table>
         <tr>
             <td style="width:65%">
+                <table class="brand-lockup"><tr>
+                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">
                     <?php if ($company['legal'] && $company['legal'] !== $company['name']): ?><?= e($company['legal']) ?><br><?php endif; ?>
                     <?= e($company['address'] ?: '-') ?><br>
                     <?= e($company['phone'] ?: '-') ?> · <?= e($company['email']) ?><?php if ($company['npwp']): ?> · NPWP <?= e($company['npwp']) ?><?php endif; ?>
                 </div>
+                    </td>
+                </tr></table>
             </td>
             <td class="doc" style="width:35%">
                 <b><?= e($title) ?></b>

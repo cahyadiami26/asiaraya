@@ -16,6 +16,7 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
 $nomor = (string) ($slip['slip_number'] ?? '1.1-' . $year . '-DRAFT');
 $issuedAt = $slip ? tanggal((string) $slip['issued_at']) : tanggal(date('Y-m-d'));
 $diff = (float) $calc['tax_diff'];
+$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -31,6 +32,10 @@ $diff = (float) $calc['tax_diff'];
         .head { border-bottom: 2px solid #0f766e; padding-bottom: 8px; }
         .head table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
+        .brand-lockup { width: 100%; border-collapse: collapse; }
+        .brand-lockup td { vertical-align: middle !important; padding: 0; }
+        .brand-lockup__logo { width: 58px; padding-right: 10px !important; }
+        .brand-logo { display: block; width: 48px; height: auto; }
         .brand { font-size: 13pt; font-weight: bold; color: #0b2135; }
         .brand-sub { font-size: 7.2pt; color: #64748b; margin-top: 2px; line-height: 1.5; }
         .doc-title { text-align: right; }
@@ -74,12 +79,17 @@ $diff = (float) $calc['tax_diff'];
     <table>
         <tr>
             <td style="width:62%">
+                <table class="brand-lockup"><tr>
+                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">
                     <?php if ($company['legal'] && $company['legal'] !== $company['name']): ?><?= e($company['legal']) ?><br><?php endif; ?>
                     <?= e($company['address'] ?: '-') ?><br>
                     <?= e($company['phone'] ?: '-') ?> · <?= e($company['email']) ?><?php if ($company['npwp']): ?> · NPWP <?= e($company['npwp']) ?><?php endif; ?>
                 </div>
+                    </td>
+                </tr></table>
             </td>
             <td class="doc-title" style="width:38%">
                 <b>Bukti Pemotongan PPh 21</b>

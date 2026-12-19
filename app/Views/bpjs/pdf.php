@@ -5,6 +5,7 @@
  * @var string $period, $subtitle, $printedAt, $printedBy
  */
 $rp = static fn (mixed $value): string => number_format((float) $value, 0, ',', '.');
+$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -20,6 +21,10 @@ $rp = static fn (mixed $value): string => number_format((float) $value, 0, ',', 
         .head { border-bottom: 2px solid #0f766e; padding-bottom: 7px; }
         .head table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
+        .brand-lockup { width: 100%; border-collapse: collapse; }
+        .brand-lockup td { vertical-align: middle !important; padding: 0; }
+        .brand-lockup__logo { width: 58px; padding-right: 10px !important; }
+        .brand-logo { display: block; width: 48px; height: auto; }
         .brand { font-size: 12.4pt; font-weight: bold; }
         .brand-sub { font-size: 6.9pt; color: #64748b; margin-top: 2px; line-height: 1.45; }
         .doc { text-align: right; }
@@ -56,12 +61,17 @@ $rp = static fn (mixed $value): string => number_format((float) $value, 0, ',', 
     <table>
         <tr>
             <td style="width:62%">
+                <table class="brand-lockup"><tr>
+                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">
                     <?php if ($company['legal'] && $company['legal'] !== $company['name']): ?><?= e($company['legal']) ?><br><?php endif; ?>
                     <?= e($company['address'] ?: '-') ?><br>
                     <?= e($company['phone'] ?: '-') ?> · <?= e($company['email']) ?><?php if ($company['npwp']): ?> · NPWP <?= e($company['npwp']) ?><?php endif; ?>
                 </div>
+                    </td>
+                </tr></table>
             </td>
             <td class="doc" style="width:38%">
                 <b>Rekap Iuran BPJS</b>

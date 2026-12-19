@@ -22,6 +22,7 @@ $fmtDate = static function (?string $value, bool $withTime = false): string {
     $ts = strtotime($value);
     return $ts === false ? (string) $value : date($withTime ? 'd M Y H:i' : 'd M Y', $ts);
 };
+$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -36,6 +37,10 @@ $fmtDate = static function (?string $value, bool $withTime = false): string {
         .head { border-bottom: 2px solid #0f766e; padding-bottom: 9px; }
         .head table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
+        .brand-lockup { width: 100%; border-collapse: collapse; }
+        .brand-lockup td { vertical-align: middle !important; padding: 0; }
+        .brand-lockup__logo { width: 58px; padding-right: 10px !important; }
+        .brand-logo { display: block; width: 48px; height: auto; }
         .brand { font-size: 13pt; font-weight: bold; letter-spacing: -.2pt; }
         .brand-sub { font-size: 7.4pt; color: #64748b; margin-top: 2px; line-height: 1.45; }
         .doc-title { text-align: right; }
@@ -75,12 +80,17 @@ $fmtDate = static function (?string $value, bool $withTime = false): string {
     <table>
         <tr>
             <td style="width:58%">
+                <table class="brand-lockup"><tr>
+                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="brand-sub">
                     <?php if ($company['legal'] && $company['legal'] !== $company['name']): ?><?= e($company['legal']) ?><br><?php endif; ?>
                     <?= e($company['address'] ?: '-') ?><br>
                     <?= e($company['phone'] ?: '-') ?> · <?= e($company['email']) ?>
                 </div>
+                    </td>
+                </tr></table>
             </td>
             <td class="doc-title">
                 <b>Berita Acara Serah Terima</b>

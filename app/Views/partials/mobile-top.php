@@ -1,7 +1,7 @@
 <?php $companyName = setting('company_name', 'PT Asia Raya Group'); ?>
 <div class="mobile-top">
     <button type="button" class="icon-btn" data-nav-toggle aria-label="Buka menu"><?= icon('menu') ?></button>
-    <div class="brand-mark"><?= icon('layers') ?></div>
+    <div class="brand-mark"><img src="<?= asset('img/logo-aspara.png') ?>" alt="Logo Aspara"></div>
     <div class="brand-text">
         <b><?= e(str_replace('PT ', '', $companyName)) ?></b>
         <span>Enterprise HRIS</span>

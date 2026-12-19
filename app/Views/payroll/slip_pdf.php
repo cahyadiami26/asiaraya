@@ -21,6 +21,7 @@ $unitLabel = trim((string) ($unit['name'] ?? '')) !== '' ? (string) $unit['name'
 $unitMoved = ($unit['period_name'] ?? '') !== '' && $unit['period_name'] !== $unitLabel;
 $rows = max(count($benefits), count($deductions));
 $qrSrc = $qrPath ? 'file://' . $qrPath : null;
+$brandLogo = 'file://' . BASE_PATH . '/public/assets/img/logo-aspara.png';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -36,6 +37,10 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
         .head { border-bottom: 2px solid #0f766e; padding-bottom: 9px; }
         .head table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
+        .brand-lockup { width: 100%; border-collapse: collapse; }
+        .brand-lockup td { vertical-align: middle !important; padding: 0; }
+        .brand-lockup__logo { width: 58px; padding-right: 10px !important; }
+        .brand-logo { display: block; width: 48px; height: auto; }
         .brand { font-size: 13.5pt; font-weight: bold; letter-spacing: -.2pt; color: #0b2135; }
         .unit-strip { margin-top: 7px; padding-top: 6px; border-top: 1px solid #d7e3e0; font-size: 8.2pt; color: #334155; }
         .unit-strip b { color: #0f766e; font-size: 9.2pt; letter-spacing: .01em; }
@@ -85,6 +90,9 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
     <table>
         <tr>
             <td style="width:62%">
+                <table class="brand-lockup"><tr>
+                    <td class="brand-lockup__logo"><img class="brand-logo" src="<?= e($brandLogo) ?>" alt=""></td>
+                    <td>
                 <div class="brand"><?= e($company['name']) ?></div>
                 <div class="unit-strip">
                     <div class="tag">Unit Bisnis</div>
@@ -101,6 +109,8 @@ $qrSrc = $qrPath ? 'file://' . $qrPath : null;
                     <?= e($company['phone'] ?: '-') ?> · <?= e($company['email']) ?>
                     <?php if ($company['npwp']): ?><br>NPWP <?= e($company['npwp']) ?><?php endif; ?>
                 </div>
+                    </td>
+                </tr></table>
             </td>
             <td class="doc-title" style="width:38%">
                 <b>Slip Gaji</b>
