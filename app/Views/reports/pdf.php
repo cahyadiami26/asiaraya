@@ -160,7 +160,7 @@ $isTotalRow = static function (array $row): bool {
 
 <div class="foot">
     Laporan ini dihasilkan otomatis oleh HRIS <?= e($company['name']) ?> dari data operasional terkini
-    (presensi, lembur, cuti, dan payroll). Angka dapat berubah bila terdapat koreksi data setelah tanggal cetak.
+    (presensi, lembur, cuti, klaim/reimbursement, dan payroll). Angka dapat berubah bila terdapat koreksi data setelah tanggal cetak.
 </div>
 
 </body>

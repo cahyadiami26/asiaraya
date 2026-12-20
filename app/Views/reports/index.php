@@ -1,23 +1,25 @@
 <?php
 /**
- * Pusat laporan: presensi, lembur, cuti, payroll.
+ * Pusat laporan: presensi, lembur, cuti, klaim/reimbursement, payroll.
  * @var string $type, $monthLabel
- * @var array $types, $icons, $filters, $report, $units, $departments, $leaveTypes
+ * @var array $types, $icons, $filters, $report, $units, $departments, $leaveTypes, $claimCategories, $claimStatuses
  * @var bool $canSeePayroll
  */
 $query = array_filter([
     'type'       => $type,
-    'month'      => $filters['month'],
+    'month'      => in_array($type, ['attendance', 'overtime', 'claims'], true) ? $filters['month'] : null,
     'year'       => $type === 'leave' || $type === 'payroll' ? $filters['year'] : null,
     'unit'       => $filters['unit'] ?: null,
     'department' => $filters['department'] ?: null,
-    'leave_type' => $filters['leave_type'] ?: null,
-    'period'     => $filters['period'] ?: null,
+    'leave_type' => $type === 'leave' ? ($filters['leave_type'] ?: null) : null,
+    'period'     => $type === 'payroll' ? ($filters['period'] ?: null) : null,
+    'category'   => $type === 'claims' ? ($filters['category'] ?: null) : null,
+    'status'     => $type === 'claims' ? ($filters['status'] ?: null) : null,
     'q'          => $filters['q'] ?: null,
 ], static fn ($v) => $v !== null && $v !== '');
 $qs = http_build_query($query);
 $exportBase = url('reports/' . $type);
-$tabUrl = static fn (string $key): string => url('reports?type=' . $key . ($key === 'attendance' || $key === 'overtime' ? '&month=' . urlencode($filters['month']) : '&year=' . (int) $filters['year']));
+$tabUrl = static fn (string $key): string => url('reports?type=' . $key . (in_array($key, ['attendance', 'overtime', 'claims'], true) ? '&month=' . urlencode($filters['month']) : '&year=' . (int) $filters['year']));
 $totals = $report['totals'] ?? [];
 ?>
 <div class="page-head">
@@ -41,7 +43,7 @@ $totals = $report['totals'] ?? [];
 
 <form class="filter-bar" method="get" action="<?= url('reports') ?>" style="margin-bottom:16px">
     <input type="hidden" name="type" value="<?= e($type) ?>">
-    <?php if ($type === 'attendance' || $type === 'overtime'): ?>
+    <?php if (in_array($type, ['attendance', 'overtime', 'claims'], true)): ?>
         <div class="input-group" style="max-width:190px">
             <?= icon('calendar') ?>
             <input class="input" type="month" name="month" value="<?= e($filters['month']) ?>">
@@ -73,6 +75,20 @@ $totals = $report['totals'] ?? [];
             <?php endforeach; ?>
         </select>
     <?php endif; ?>
+    <?php if ($type === 'claims'): ?>
+        <select class="select" name="category" data-auto-submit style="min-width:160px">
+            <option value="">Semua kategori</option>
+            <?php foreach ($claimCategories as $category): ?>
+                <option value="<?= (int) $category['id'] ?>" <?= (int) $filters['category'] === (int) $category['id'] ? 'selected' : '' ?>><?= e($category['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <select class="select" name="status" data-auto-submit style="min-width:170px">
+            <option value="">Semua status</option>
+            <?php foreach ($claimStatuses as $status => $label): ?>
+                <option value="<?= e($status) ?>" <?= $filters['status'] === $status ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+        </select>
+    <?php endif; ?>
     <?php if ($type === 'payroll'): ?>
         <select class="select" name="period" data-auto-submit style="min-width:200px">
             <option value="">Ringkasan per periode</option>
@@ -85,7 +101,7 @@ $totals = $report['totals'] ?? [];
     <?php endif; ?>
     <div class="input-group" style="max-width:190px">
         <?= icon('search') ?>
-        <input class="input" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Nama / NIK…">
+        <input class="input" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="<?= $type === 'claims' ? 'No. klaim / nama / NIK…' : 'Nama / NIK…' ?>">
     </div>
     <button class="btn btn-sm btn-outline" type="submit"><?= icon('filter') ?> Terapkan</button>
 </form>
@@ -234,6 +250,46 @@ $totals = $report['totals'] ?? [];
             </div>
         </section>
     </div>
+
+<?php elseif ($type === 'claims'): ?>
+    <div class="mini-stat-grid">
+        <div class="mini-stat"><span class="k">Jumlah Klaim</span><span class="v"><?= number_id($totals['claims'] ?? 0) ?></span><span class="s">pengajuan · <?= e($monthLabel) ?></span></div>
+        <div class="mini-stat"><span class="k">Nominal Pengajuan</span><span class="v" style="font-size:15px"><?= rupiah($totals['amount'] ?? 0) ?></span><span class="s">seluruh status pada filter</span></div>
+        <div class="mini-stat"><span class="k">Menunggu Persetujuan</span><span class="v" style="color:var(--amber-600)"><?= number_id($totals['waiting_count'] ?? 0) ?></span><span class="s"><?= rupiah($totals['waiting_amount'] ?? 0) ?></span></div>
+        <div class="mini-stat"><span class="k">Disetujui / Masuk Payroll</span><span class="v"><?= number_id($totals['approved_count'] ?? 0) ?></span><span class="s"><?= rupiah($totals['approved_amount'] ?? 0) ?></span></div>
+        <div class="mini-stat"><span class="k">Dibayarkan</span><span class="v" style="color:var(--teal-700)"><?= number_id($totals['paid_count'] ?? 0) ?></span><span class="s"><?= rupiah($totals['paid_amount'] ?? 0) ?></span></div>
+    </div>
+
+    <section class="card">
+        <div class="card__head"><div><h2>Rekap Klaim &amp; Reimbursement</h2>
+            <div class="sub"><?= e($monthLabel) ?> · <?= number_id(count($report['rows'])) ?> klaim</div></div></div>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>Klaim / Tanggal</th><th>Karyawan</th><th>Unit / Departemen</th><th>Kategori / Keterangan</th>
+                    <th class="num">Nominal</th><th>Status</th><th>Persetujuan</th><th>Realisasi</th></tr></thead>
+                <tbody>
+                <?php foreach ($report['rows'] as $row): ?>
+                    <tr>
+                        <td><b class="mono"><?= e($row['claim_number']) ?></b><div class="muted" style="font-size:10px"><?= e(tanggal($row['claim_date'])) ?></div></td>
+                        <td><b><?= e($row['full_name']) ?></b><div class="mono muted" style="font-size:10px"><?= e($row['employee_code']) ?></div></td>
+                        <td class="small"><?= e($row['unit_name'] ?? '-') ?><div class="muted" style="font-size:10px"><?= e($row['department_name'] ?? '-') ?></div></td>
+                        <td class="small"><b><?= e($row['category_name']) ?></b><div class="muted" style="font-size:10px"><?= e($row['description']) ?></div></td>
+                        <td class="num small"><b><?= rupiah($row['amount']) ?></b></td>
+                        <td><?= status_badge($row['status'], $claimStatuses[$row['status']] ?? $row['status']) ?></td>
+                        <td class="small"><?= e($row['approver_name'] ?? '-') ?><div class="muted" style="font-size:10px">Atasan: <?= e($row['manager_name'] ?? '-') ?></div></td>
+                        <td class="small"><?= e($row['slip_number'] ?? '-') ?><div class="muted" style="font-size:10px"><?= $row['paid_at'] ? e(tanggal($row['paid_at'])) : 'Belum dibayar' ?></div></td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if (!$report['rows']): ?>
+                    <tr><td colspan="8" class="table-empty"><?= icon('receipt') ?>Tidak ada klaim pada filter ini.</td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="card__foot small muted" style="padding:10px 16px">
+            Nominal pengajuan <?= rupiah($totals['amount'] ?? 0) ?> · <?= number_id($totals['rejected_count'] ?? 0) ?> ditolak · <?= number_id($totals['cancelled_count'] ?? 0) ?> dibatalkan.
+        </div>
+    </section>
 
 <?php else: ?>
     <div class="mini-stat-grid">

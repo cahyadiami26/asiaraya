@@ -539,15 +539,16 @@ dan periode yang sudah dikirim tidak dapat dihapus.
 ## 2.11 Modul Batch 9 — Laporan & Cetak, Log Aktivitas
 
 ### Pusat Laporan (`/reports`) — HR & Finance
-Empat laporan dengan tab terpisah, semuanya membaca data operasional terkini
-(bukan tabel salinan): **Rekap Presensi**, **Rekap Lembur**, **Rekap Cuti**, dan
-**Rekap Payroll**. Filter yang tersedia menyesuaikan jenis laporan:
+Lima laporan dengan tab terpisah, semuanya membaca data operasional terkini
+(bukan tabel salinan): **Rekap Presensi**, **Rekap Lembur**, **Rekap Cuti**,
+**Rekap Klaim & Reimbursement**, dan **Rekap Payroll**. Filter yang tersedia menyesuaikan jenis laporan:
 
 | Laporan | Filter | Kolom kunci |
 |---------|--------|-------------|
 | Presensi | bulan, unit, departemen, pencarian | hadir, terlambat (hari/menit), absen, cuti, jam kerja, kehadiran %, tanpa check-out |
 | Lembur | bulan, unit, departemen, pencarian | pengajuan, disetujui, menunggu atasan, menunggu HR, ditolak, jam disetujui, kompensasi |
 | Cuti | tahun, unit, departemen, jenis cuti, pencarian | jatah, carry over, terpakai, sisa, disetujui, pengajuan menunggu + rekap per jenis |
+| Klaim & reimbursement | bulan klaim, unit, departemen, kategori, status, pencarian | no. klaim, tanggal, karyawan, kategori, nominal, status, persetujuan, slip/pay date |
 | Payroll | tahun, unit, periode | ringkasan per periode/unit (bruto, potongan, net, BPJS perusahaan) atau detail slip bila periode dipilih |
 
 * Setiap laporan punya baris **TOTAL** dan kartu KPI di atas tabel.

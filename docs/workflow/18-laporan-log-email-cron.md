@@ -13,8 +13,8 @@
 
 ### Laporan (`/reports`)
 
-* Empat jenis rekap per bulan: **Presensi**, **Lembur**, **Cuti**, **Payroll**.
-* Filter unit, departemen, status, kata kunci, dan bulan.
+* Lima jenis rekap: **Presensi**, **Lembur**, **Cuti**, **Klaim & Reimbursement**, **Payroll**.
+* Filter unit, departemen, status, kata kunci, dan periode sesuai jenis laporan.
 * **Ekspor CSV** (`/reports/{type}/csv`) dan **PDF** (`/reports/{type}/pdf`).
 * Halaman khusus rekap payroll (`/reports/payroll`).
 
@@ -49,8 +49,9 @@
 
 1. Pilih tab jenis rekap (default **Presensi**) — daftar jenis diambil dari
    `ReportModel::TYPES`.
-2. Atur bulan (format `YYYY-MM`) dan filter unit/departemen; filter yang tidak
-   relevan dengan jenis laporan diabaikan.
+2. Atur filter yang sesuai: bulan `YYYY-MM` untuk presensi/lembur/klaim,
+   tahun untuk cuti/payroll, serta unit/departemen; klaim juga dapat difilter
+   berdasarkan kategori dan status.
 3. Ekspor CSV/PDF memakai filter yang sedang aktif, jadi hasil unduhan sama
    dengan yang tampil di layar.
 

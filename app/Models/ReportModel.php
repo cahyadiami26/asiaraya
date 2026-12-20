@@ -7,7 +7,7 @@ use App\Core\Database;
 use App\Core\Settings;
 
 /**
- * Laporan lintas modul: presensi, lembur, cuti, payroll, dan log aktivitas.
+ * Laporan lintas modul: presensi, lembur, cuti, klaim/reimbursement, payroll, dan log aktivitas.
  * Semua query memakai rentang tanggal/filter yang sama agar konsisten dengan
  * data operasional (bukan salinan/agregat terjadwal).
  */
@@ -17,6 +17,7 @@ final class ReportModel
         'attendance' => 'Rekap Presensi',
         'overtime'   => 'Rekap Lembur',
         'leave'      => 'Rekap Cuti',
+        'claims'     => 'Rekap Klaim & Reimbursement',
         'payroll'    => 'Rekap Payroll',
     ];
 
@@ -24,6 +25,7 @@ final class ReportModel
         'attendance' => 'map-pin',
         'overtime'   => 'clock',
         'leave'      => 'calendar-check',
+        'claims'     => 'receipt',
         'payroll'    => 'wallet',
     ];
 
@@ -235,6 +237,99 @@ final class ReportModel
              GROUP BY lt.name ORDER BY used_days DESC",
             $params
         );
+    }
+
+    /* ================================================== klaim & reimbursement */
+
+    public function claims(array $filters): array
+    {
+        [$start, $end] = $this->monthBounds((string) ($filters['month'] ?? date('Y-m')));
+        $clauses = ['c.claim_date BETWEEN ? AND ?'];
+        $params = [$start, $end];
+
+        if (!empty($filters['unit'])) {
+            $clauses[] = 'e.business_unit_id = ?';
+            $params[] = (int) $filters['unit'];
+        }
+        if (!empty($filters['department'])) {
+            $clauses[] = 'e.department_id = ?';
+            $params[] = (int) $filters['department'];
+        }
+        if (!empty($filters['category'])) {
+            $clauses[] = 'c.category_id = ?';
+            $params[] = (int) $filters['category'];
+        }
+        $status = (string) ($filters['status'] ?? '');
+        if ($status !== '' && isset(ExpenseModel::STATUSES[$status])) {
+            $clauses[] = 'c.status = ?';
+            $params[] = $status;
+        }
+        if (($filters['q'] ?? '') !== '') {
+            $like = Database::like((string) $filters['q']);
+            $clauses[] = '(c.claim_number LIKE ? OR c.description LIKE ? OR e.full_name LIKE ? OR e.employee_code LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
+        }
+
+        $rows = Database::all(
+            "SELECT c.claim_number, c.claim_date, c.amount, c.description, c.status, c.paid_at,
+                    e.employee_code, e.full_name,
+                    bu.name AS unit_name, d.name AS department_name,
+                    ec.name AS category_name,
+                    m.full_name AS manager_name, a.full_name AS approver_name,
+                    pi.slip_number
+             FROM expense_claims c
+             JOIN employees e ON e.id = c.employee_id
+             JOIN expense_categories ec ON ec.id = c.category_id
+             LEFT JOIN business_units bu ON bu.id = e.business_unit_id
+             LEFT JOIN departments d ON d.id = e.department_id
+             LEFT JOIN employees m ON m.id = c.manager_id
+             LEFT JOIN employees a ON a.id = c.approver_id
+             LEFT JOIN payroll_items pi ON pi.id = c.payroll_item_id
+             WHERE " . implode(' AND ', $clauses) . '
+             ORDER BY c.claim_date DESC, c.id DESC',
+            $params
+        );
+
+        $totals = [
+            'claims' => count($rows),
+            'amount' => 0.0,
+            'waiting_count' => 0,
+            'waiting_amount' => 0.0,
+            'approved_count' => 0,
+            'approved_amount' => 0.0,
+            'paid_count' => 0,
+            'paid_amount' => 0.0,
+            'rejected_count' => 0,
+            'cancelled_count' => 0,
+        ];
+        foreach ($rows as $row) {
+            $amount = (float) $row['amount'];
+            $totals['amount'] += $amount;
+            if (in_array($row['status'], ['PENDING', 'MANAGER_APPROVED'], true)) {
+                $totals['waiting_count']++;
+                $totals['waiting_amount'] += $amount;
+            } elseif (in_array($row['status'], ['APPROVED', 'SCHEDULED'], true)) {
+                $totals['approved_count']++;
+                $totals['approved_amount'] += $amount;
+            } elseif ($row['status'] === 'PAID') {
+                $totals['paid_count']++;
+                $totals['paid_amount'] += $amount;
+            } elseif ($row['status'] === 'REJECTED') {
+                $totals['rejected_count']++;
+            } elseif ($row['status'] === 'CANCELLED') {
+                $totals['cancelled_count']++;
+            }
+        }
+        foreach (['amount', 'waiting_amount', 'approved_amount', 'paid_amount'] as $field) {
+            $totals[$field] = round($totals[$field], 2);
+        }
+
+        return [
+            'rows' => $rows,
+            'start' => $start,
+            'end' => $end,
+            'totals' => $totals,
+        ];
     }
 
     /* =============================================================== payroll */
