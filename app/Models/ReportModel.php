@@ -58,6 +58,10 @@ final class ReportModel
             $clauses[] = 'e.department_id = ?';
             $params[] = (int) $filters['department'];
         }
+        if (!empty($filters['employee'])) {
+            $clauses[] = 'e.id = ?';
+            $params[] = (int) $filters['employee'];
+        }
         if (($filters['q'] ?? '') !== '') {
             $clauses[] = '(e.full_name LIKE ? OR e.employee_code LIKE ?)';
             $like = Database::like((string) $filters['q']);
@@ -116,8 +120,62 @@ final class ReportModel
     public function overtime(array $filters): array
     {
         [$start, $end] = $this->monthBounds((string) ($filters['month'] ?? date('Y-m')));
-        $params = [$start, $end];
-        $where = $this->employeeWhere($filters, $params);
+
+        $overtimeType = strtoupper((string) ($filters['overtime_type'] ?? ''));
+        if (!in_array($overtimeType, ['REQUEST', 'SCHEDULED'], true)) {
+            $overtimeType = '';
+        }
+        $status = strtoupper((string) ($filters['status'] ?? ''));
+        $overtimeStatuses = ['PENDING', 'MANAGER_APPROVED', 'APPROVED', 'REJECTED', 'CANCELLED'];
+        $statusClause = '';
+        $statusParams = [];
+        if ($status === 'OPEN') {
+            $statusClause = "%s.status IN ('PENDING','MANAGER_APPROVED')";
+        } elseif (in_array($status, $overtimeStatuses, true)) {
+            $statusClause = '%s.status = ?';
+            $statusParams[] = $status;
+        }
+
+        $join = ['ot.employee_id = e.id', 'ot.work_date BETWEEN ? AND ?'];
+        $joinParams = [$start, $end];
+        if ($overtimeType !== '') {
+            $join[] = 'ot.type = ?';
+            $joinParams[] = $overtimeType;
+        }
+        if ($statusClause !== '') {
+            $join[] = sprintf($statusClause, 'ot');
+            $joinParams = array_merge($joinParams, $statusParams);
+        }
+
+        $query = trim((string) ($filters['q'] ?? ''));
+        $like = $query !== '' ? Database::like($query) : '';
+        if ($query !== '') {
+            $join[] = '(e.full_name LIKE ? OR e.employee_code LIKE ? OR ot.reason LIKE ?)';
+            array_push($joinParams, $like, $like, $like);
+        }
+
+        $employeeFilters = $filters;
+        unset($employeeFilters['q']);
+        $whereParams = [];
+        $where = $this->employeeWhere($employeeFilters, $whereParams);
+        if ($query !== '') {
+            $searchJoin = ['qot.employee_id = e.id', 'qot.work_date BETWEEN ? AND ?'];
+            $searchParams = [$start, $end];
+            if ($overtimeType !== '') {
+                $searchJoin[] = 'qot.type = ?';
+                $searchParams[] = $overtimeType;
+            }
+            if ($statusClause !== '') {
+                $searchJoin[] = sprintf($statusClause, 'qot');
+                $searchParams = array_merge($searchParams, $statusParams);
+            }
+            $searchJoin[] = 'qot.reason LIKE ?';
+            $searchParams[] = $like;
+
+            $where .= ' AND (e.full_name LIKE ? OR e.employee_code LIKE ? OR EXISTS ('
+                . 'SELECT 1 FROM overtime_requests qot WHERE ' . implode(' AND ', $searchJoin) . '))';
+            array_push($whereParams, $like, $like, ...$searchParams);
+        }
 
         $rows = Database::all(
             "SELECT e.id, e.employee_code, e.full_name, bu.name AS unit_name, d.name AS department_name,
@@ -129,13 +187,13 @@ final class ReportModel
                     COALESCE(SUM(CASE WHEN ot.status = 'APPROVED' THEN COALESCE(ot.actual_hours, ot.planned_hours) ELSE 0 END), 0) AS approved_hours,
                     COALESCE(SUM(CASE WHEN ot.status = 'APPROVED' THEN ot.compensation_amount ELSE 0 END), 0) AS compensation
              FROM employees e
-             LEFT JOIN overtime_requests ot ON ot.employee_id = e.id AND ot.work_date BETWEEN ? AND ?
+             LEFT JOIN overtime_requests ot ON " . implode(' AND ', $join) . "
              LEFT JOIN business_units bu ON bu.id = e.business_unit_id
              LEFT JOIN departments d ON d.id = e.department_id
              WHERE {$where}
              GROUP BY e.id, e.employee_code, e.full_name, bu.name, d.name
              ORDER BY approved_hours DESC, e.full_name",
-            $params
+            array_merge($joinParams, $whereParams)
         );
 
         foreach ($rows as &$row) {
@@ -179,11 +237,45 @@ final class ReportModel
         $yStart = $year . '-01-01';
         $yEnd = $year . '-12-31';
 
+        $employeeFilters = $filters;
+        unset($employeeFilters['q']);
         $params = [];
-        $where = $this->employeeWhere($filters, $params);
+        $where = $this->employeeWhere($employeeFilters, $params);
         if (!empty($filters['leave_type'])) {
             $where .= ' AND lb.leave_type_id = ?';
             $params[] = (int) $filters['leave_type'];
+        }
+
+        $status = strtoupper((string) ($filters['status'] ?? ''));
+        $leaveStatuses = ['PENDING', 'MANAGER_APPROVED', 'APPROVED', 'REJECTED', 'CANCELLED'];
+        $statusClause = '';
+        $statusParams = [];
+        if ($status === 'OPEN') {
+            $statusClause = " AND %s.status IN ('PENDING','MANAGER_APPROVED')";
+        } elseif (in_array($status, $leaveStatuses, true)) {
+            $statusClause = ' AND %s.status = ?';
+            $statusParams[] = $status;
+        }
+        if ($statusClause !== '') {
+            $where .= ' AND EXISTS (SELECT 1 FROM leave_requests status_lr'
+                . ' WHERE status_lr.employee_id = e.id AND status_lr.leave_type_id = lt.id'
+                . ' AND status_lr.start_date BETWEEN ? AND ?' . sprintf($statusClause, 'status_lr') . ')';
+            array_push($params, $yStart, $yEnd, ...$statusParams);
+        }
+
+        $query = trim((string) ($filters['q'] ?? ''));
+        if ($query !== '') {
+            $like = Database::like($query);
+            $searchClause = '';
+            if ($statusClause !== '') {
+                $searchClause = sprintf($statusClause, 'search_lr');
+            }
+            $where .= ' AND (e.full_name LIKE ? OR e.employee_code LIKE ? OR EXISTS ('
+                . 'SELECT 1 FROM leave_requests search_lr'
+                . ' WHERE search_lr.employee_id = e.id AND search_lr.leave_type_id = lt.id'
+                . ' AND search_lr.start_date BETWEEN ? AND ? AND search_lr.reason LIKE ?'
+                . $searchClause . '))';
+            array_push($params, $like, $like, $yStart, $yEnd, $like, ...$statusParams);
         }
 
         // Urutan placeholder: 4 tanggal pada subquery SELECT, filter karyawan, lalu tahun.
@@ -201,7 +293,7 @@ final class ReportModel
                        AND lr.status = 'APPROVED' AND lr.start_date BETWEEN ? AND ?) AS approved_days,
                     (SELECT COUNT(*) FROM leave_requests lr
                      WHERE lr.employee_id = e.id AND lr.leave_type_id = lt.id
-                       AND lr.status = 'PENDING' AND lr.start_date BETWEEN ? AND ?) AS pending_requests
+                       AND lr.status IN ('PENDING','MANAGER_APPROVED') AND lr.start_date BETWEEN ? AND ?) AS pending_requests
              FROM leave_balances lb
              JOIN employees e ON e.id = lb.employee_id
              JOIN leave_types lt ON lt.id = lb.leave_type_id
@@ -243,9 +335,18 @@ final class ReportModel
 
     public function claims(array $filters): array
     {
-        [$start, $end] = $this->monthBounds((string) ($filters['month'] ?? date('Y-m')));
-        $clauses = ['c.claim_date BETWEEN ? AND ?'];
-        $params = [$start, $end];
+        $month = (string) ($filters['month'] ?? date('Y-m'));
+        $clauses = [];
+        $params = [];
+        if ($month !== '') {
+            [$start, $end] = $this->monthBounds($month);
+            $clauses[] = 'c.claim_date BETWEEN ? AND ?';
+            $params = [$start, $end];
+        } else {
+            $start = '';
+            $end = '';
+            $clauses[] = '1=1';
+        }
 
         if (!empty($filters['unit'])) {
             $clauses[] = 'e.business_unit_id = ?';
@@ -259,8 +360,12 @@ final class ReportModel
             $clauses[] = 'c.category_id = ?';
             $params[] = (int) $filters['category'];
         }
-        $status = (string) ($filters['status'] ?? '');
-        if ($status !== '' && isset(ExpenseModel::STATUSES[$status])) {
+        $status = strtoupper((string) ($filters['status'] ?? ''));
+        if ($status === 'OPEN') {
+            $placeholders = implode(',', array_fill(0, count(ExpenseModel::OPEN_STATUSES), '?'));
+            $clauses[] = 'c.status IN (' . $placeholders . ')';
+            array_push($params, ...ExpenseModel::OPEN_STATUSES);
+        } elseif (isset(ExpenseModel::STATUSES[$status])) {
             $clauses[] = 'c.status = ?';
             $params[] = $status;
         }

@@ -7,7 +7,9 @@
  */
 $query = array_filter([
     'type'       => $type,
-    'month'      => in_array($type, ['attendance', 'overtime', 'claims'], true) ? $filters['month'] : null,
+    'month'      => in_array($type, ['attendance', 'overtime', 'claims'], true)
+        ? ($filters['month'] !== '' ? $filters['month'] : ($type === 'claims' ? 'all' : null))
+        : null,
     'year'       => $type === 'leave' || $type === 'payroll' ? $filters['year'] : null,
     'unit'       => $filters['unit'] ?: null,
     'department' => $filters['department'] ?: null,

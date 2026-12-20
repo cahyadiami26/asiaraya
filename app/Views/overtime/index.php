@@ -29,6 +29,15 @@ $baseQuery = array_filter([
 ]);
 $link = static fn (int $page): string => url('overtime') . '?' . http_build_query($baseQuery + ['page' => $page]);
 $csv = static fn (): string => url('overtime/export') . '?' . http_build_query($baseQuery);
+$pdfQuery = array_filter([
+    'status'        => $current !== 'ALL' ? $current : null,
+    'overtime_type' => $filters['type'] ?: null,
+    'unit'          => $filters['unit'] ?: null,
+    'department'    => $filters['department'] ?: null,
+    'employee'      => $filters['employee'] ?: null,
+    'month'         => $month,
+    'q'             => $filters['q'] ?: null,
+], static fn ($value) => $value !== null && $value !== '');
 
 $maxHours = 1.0;
 foreach ($daily as $day) {
@@ -51,6 +60,7 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
             <a class="btn btn-outline" href="<?= url('overtime/schedules') ?>"><?= icon('calendar-check') ?> Lembur Terjadwal</a>
             <a class="btn btn-soft" href="#ot-form" data-open-form><?= icon('plus') ?> Tambah Lembur</a>
             <a class="btn btn-primary" href="<?= e($csv()) ?>"><?= icon('download') ?> Export CSV</a>
+            <a class="btn btn-outline" href="<?= e(url('reports/overtime/pdf') . ($pdfQuery ? '?' . http_build_query($pdfQuery) : '')) ?>" target="_blank" rel="noopener"><?= icon('printer') ?> Cetak PDF</a>
         <?php else: ?>
             <a class="btn btn-outline" href="<?= url('me/overtime') ?>"><?= icon('clock') ?> Lembur Saya</a>
         <?php endif; ?>

@@ -29,6 +29,7 @@ $isProgressive = strtoupper($latePolicy['type']) === 'PROGRESSIVE';
     <div class="page-head__actions">
         <a class="btn btn-outline" href="<?= url('attendance/daily') ?>"><?= icon('list') ?> Presensi Harian</a>
         <a class="btn btn-primary" href="<?= url('attendance/rekap') . '?' . http_build_query($query + ['export' => 'csv']) ?>"><?= icon('download') ?> Export CSV</a>
+        <a class="btn btn-outline" href="<?= e(url('reports/attendance/pdf') . '?' . http_build_query($query)) ?>" target="_blank" rel="noopener"><?= icon('printer') ?> Cetak PDF</a>
     </div>
 </div>
 

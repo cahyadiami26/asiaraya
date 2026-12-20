@@ -26,6 +26,15 @@ $baseQuery = array_filter([
     'q'          => $filters['q'] ?: null,
 ]);
 $link = static fn (int $page): string => url('leave') . '?' . http_build_query($baseQuery + ['page' => $page]);
+$pdfQuery = array_filter([
+    'status'     => $current !== 'ALL' ? $current : null,
+    'leave_type' => $filters['type'] ?: null,
+    'unit'       => $filters['unit'] ?: null,
+    'department' => $filters['department'] ?: null,
+    'employee'   => $filters['employee'] ?: null,
+    'year'       => $year,
+    'q'          => $filters['q'] ?: null,
+], static fn ($value) => $value !== null && $value !== '');
 $maxDays = 1.0;
 foreach ($byType as $typeRow) {
     $maxDays = max($maxDays, (float) $typeRow['days']);
@@ -46,6 +55,7 @@ $stepOf = static fn (string $status): int => ['PENDING' => 1, 'MANAGER_APPROVED'
             <a class="btn btn-outline" href="<?= url('leave/balances?year=' . $year) ?>"><?= icon('layers') ?> Saldo Cuti</a>
             <a class="btn btn-outline" href="<?= url('leave/types') ?>"><?= icon('settings') ?> Jenis &amp; Jatah</a>
             <a class="btn btn-primary" href="<?= url('leave/export?year=' . $year) ?>"><?= icon('download') ?> Export CSV</a>
+            <a class="btn btn-outline" href="<?= e(url('reports/leave/pdf') . ($pdfQuery ? '?' . http_build_query($pdfQuery) : '')) ?>" target="_blank" rel="noopener"><?= icon('printer') ?> Cetak PDF</a>
         <?php else: ?>
             <a class="btn btn-outline" href="<?= url('me/leave') ?>"><?= icon('file') ?> Cuti Saya</a>
         <?php endif; ?>
