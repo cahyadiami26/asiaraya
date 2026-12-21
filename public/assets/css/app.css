@@ -1167,7 +1167,9 @@ a:hover > .thumb { border-color: var(--teal-400); }
   .table-wrap { margin: 0 -14px; }
   table.data thead th, table.data tbody td { padding: 9px 10px; }
   .auth-hero h1 { font-size: 25px; }
-  .auth-hero p.lede { font-size: 12.5px; }
+  .auth-hero > .lede,
+  .auth-hero > .auth-facts,
+  .auth-hero > .auth-security { display: none; }
   .auth-facts { grid-template-columns: 1fr; }
   .auth-security-row { gap: 12px; }
   .topbar__right .icon-btn.hide-sm { display: none; }
