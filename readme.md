@@ -263,7 +263,10 @@ cp database/demo-preview.sqlite storage/database.sqlite
 * Filter tanggal, unit, departemen, status (termasuk *masih di kantor* dan *belum
   presensi*), serta pencarian nama/NIK.
 * Tombol **Tandai Alpha** membuat baris `ABSENT` bagi karyawan aktif tanpa catatan
-  pada tanggal tersebut, dan **Export CSV** (Excel-ready, `;` separator + BOM).
+  pada tanggal tersebut. Jika penanganan alpha aktif, saldo jenis cuti terpilih langsung
+  dipotong sesuai `attendance_absent_leave_days`; pencatatan idempoten dan dipulihkan
+  bila baris dikoreksi menjadi presensi atau `LEAVE`. Saldo tidak menjadi minus kecuali
+  kebijakan cuti mengizinkannya. Tersedia juga **Export CSV** (Excel-ready, `;` + BOM).
 
 ### Rekap Bulanan (`/attendance/rekap`)
 * Tren kehadiran harian (grafik batang), total hadir/telat/alpha/cuti, jam kerja, dan
@@ -319,10 +322,9 @@ cp database/demo-preview.sqlite storage/database.sqlite
 ### Aturan perhitungan
 | Komponen | Nilai |
 | --- | --- |
-| Upah per jam | gaji pokok ÷ `overtime_divisor` (default 173) |
-| Jam pertama | ×`overtime_first_hour_multiplier` (1,5) |
-| Jam berikutnya | ×`overtime_next_hour_multiplier` (2) |
-| Hari libur (Sabtu/Minggu & `holidays`) | dikali `overtime_holiday_multiplier` (2) |
+| Jam lembur per jam | `overtime_hour_1_amount` … `overtime_hour_12_amount` — nominal Rupiah tetap yang dapat diatur sendiri untuk masing-masing jam hingga batas 12 jam |
+| Hari libur (Sabtu/Minggu & `holidays`) | tarif tetap dikali `overtime_holiday_multiplier` (default 2) |
+| Kompatibilitas awal | Jika tarif tetap belum pernah disimpan HR, kalkulasi lama berbasis `overtime_divisor`, `overtime_first_hour_multiplier`, dan `overtime_next_hour_multiplier` tetap dipakai |
 | Batas jam per hari | `overtime_max_hours` (default 4 jam) — **ditolak** bila durasi melebihi batas |
 | Kompensasi maksimum | `overtime_max_compensation` (default Rp3.500.000) — nominal dipotong, `0` = tanpa batas |
 | Durasi minimum | `overtime_min_minutes` (30 menit) |
@@ -342,11 +344,10 @@ halaman lembur, dan payroll selalu konsisten.
   ditandai `batas Rp…`; lembur yang sudah disetujui sebelum kebijakan berubah tidak
   dihitung ulang dan diberi keterangan `di atas batas baru`.
 * **Approver (HR) mengatur nilai maksimum** langsung dari panel *Kebijakan Lembur →
-  Ubah batas & multiplier* di `/overtime` (route `POST /overtime/policy`): maksimum jam/hari
-  (1–12), maksimum kompensasi (0 = tanpa batas), durasi minimum, pembagi upah, dan
-  multiplier jam pertama/berikutnya/hari libur. Validasi menolak nilai di luar rentang
-  atau bila multiplier jam berikutnya lebih kecil dari jam pertama, dan setiap perubahan
-  dicatat pada log aktivitas (`overtime.policy`).
+  Ubah batas & tarif per jam* di `/overtime` (route `POST /overtime/policy`): maksimum jam/hari
+  (1–12), maksimum kompensasi (0 = tanpa batas), durasi minimum, tarif tetap masing-masing
+  jam ke-1 sampai ke-12, serta multiplier hari libur. Tarif divalidasi dalam rentang
+  Rp0–Rp100.000.000 per jam dan setiap perubahan dicatat pada log aktivitas (`overtime.policy`).
 * Tabel simulasi pada panel kebijakan langsung memakai batas baru sehingga approver dapat
   melihat dampak perubahan sebelum menyimpan.
 

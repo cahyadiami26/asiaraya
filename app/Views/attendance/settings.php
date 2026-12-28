@@ -219,7 +219,7 @@ $hours = static function (int $minutes): string {
 
             <section class="card">
                 <div class="card__head"><div><h2>Penanganan Alpha</h2>
-                    <div class="sub">Karyawan tanpa presensi dapat dikonversi menjadi potongan cuti atau gaji.</div></div></div>
+                    <div class="sub">Atur pemotongan saldo cuti langsung saat status ABSENT/ALPHA dibuat dan potongan gaji saat payroll dihitung.</div></div></div>
                 <div class="card__body">
                     <div class="form-grid">
                         <div class="field">
@@ -227,7 +227,7 @@ $hours = static function (int $minutes): string {
                             <label class="switch" style="height:38px">
                                 <input type="checkbox" name="attendance_absent_deduction_enabled" value="1" <?= $on('attendance_absent_deduction_enabled') ? 'checked' : '' ?>>
                                 <span class="switch__track"></span>
-                                <span>Otomatis pada rekap</span>
+                                <span>Otomatis saat ALPHA ditandai</span>
                             </label>
                         </div>
                         <div class="field">
@@ -254,6 +254,7 @@ $hours = static function (int $minutes): string {
                             <input class="input" type="number" name="attendance_absent_leave_days" min="0" step="0.5" value="<?= e((float) $val('attendance_absent_leave_days', 1)) ?>">
                         </div>
                     </div>
+                    <div class="hint" style="margin-top:8px">Pemotongan berlaku hanya untuk baris berstatus <b>ABSENT/ALPHA</b>. Cuti yang disetujui tidak ikut dipotong sebagai alpha; jika status ABSENT dikoreksi menjadi cuti atau presensi, potongan alpha otomatis dikembalikan. Bila saldo tidak cukup, pemotongan dibatasi ke saldo tersedia kecuali saldo minus diizinkan pada pengaturan cuti.</div>
                 </div>
             </section>
         </div>

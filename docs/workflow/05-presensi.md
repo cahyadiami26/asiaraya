@@ -117,6 +117,14 @@ serta denda: `attendance_late_deduction_type` + `attendance_late_tier_1_max`,
 `attendance_late_tier_1_amount` … `tier_4_amount` (default 25.000 / 50.000 /
 75.000 / 125.000).
 
+Pengaturan alpha: `attendance_absent_deduction_enabled` mengaktifkan proses,
+`attendance_absent_leave_type_id` memilih jenis cuti bersaldo, dan
+`attendance_absent_leave_days` menentukan hari yang dipotong per baris `ABSENT`.
+Pemotongan saldo dicatat saat baris alpha dibuat, aman dari duplikasi, serta
+dikembalikan bila baris itu dikoreksi menjadi `PRESENT`/`LATE` atau `LEAVE`.
+Status `LEAVE` yang disetujui tidak dipotong sebagai alpha; jika saldo kurang,
+pemotongan dibatasi ke saldo tersedia kecuali saldo minus diizinkan.
+
 ## 5. Rute & berkas kode
 
 | Rute | Controller@method | Keterangan |

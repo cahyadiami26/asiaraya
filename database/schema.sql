@@ -198,6 +198,18 @@ CREATE TABLE IF NOT EXISTS attendance (
     updated_at DATETIME NULL
 );
 
+CREATE TABLE IF NOT EXISTS attendance_absent_leave_deductions (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    attendance_id INT UNSIGNED NOT NULL,
+    employee_id INT UNSIGNED NOT NULL,
+    leave_type_id INT UNSIGNED NOT NULL,
+    period_year INT NOT NULL,
+    days DECIMAL(6,1) NOT NULL DEFAULT 0,
+    status VARCHAR(16) NOT NULL DEFAULT 'APPLIED',
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL
+);
+
 CREATE TABLE IF NOT EXISTS overtime_requests (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     employee_id INT UNSIGNED NOT NULL,

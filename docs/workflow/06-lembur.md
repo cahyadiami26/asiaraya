@@ -93,10 +93,9 @@ memutus pengajuannya sendiri. Aturannya:
 | Pengaturan | Default | Arti |
 |------------|---------|------|
 | `overtime_enabled` | aktif | Tombol pengajuan tersedia |
-| `overtime_divisor` | 173 | Pembagi gaji pokok per jam |
-| `overtime_first_hour_multiplier` | 1.5 | Pengali jam pertama |
-| `overtime_next_hour_multiplier` | 2 | Pengali jam berikutnya |
-| `overtime_holiday_multiplier` | 2 | Pengali hari libur |
+| `overtime_hour_1_amount` … `overtime_hour_12_amount` | diisi HR | Nominal Rupiah tetap yang dapat diatur sendiri untuk setiap jam sampai batas 12 jam |
+| `overtime_holiday_multiplier` | 2 | Pengali tarif tetap pada hari libur |
+| Tarif tetap belum tersimpan | — | Sementara memakai skema lama `overtime_divisor` + multiplier jam pertama/berikutnya hingga HR menyimpan semua tarif baru |
 | `overtime_max_hours` | 4 | Maksimal jam per pengajuan |
 | `overtime_min_minutes` | 30 | Minimal durasi lembur |
 | `overtime_max_compensation` | 0 (tanpa batas) | Plafon nominal |

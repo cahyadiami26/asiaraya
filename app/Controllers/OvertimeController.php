@@ -331,8 +331,8 @@ final class OvertimeController extends Controller
     }
 
     /**
-     * Approver final (HR) menyimpan kebijakan lembur: batas jam, batas maksimum
-     * kompensasi, multiplier, durasi minimum, dan status modul.
+     * Approver final (HR) menyimpan batas jam, tarif tetap per jam, pengali
+     * hari libur, kompensasi maksimum, durasi minimum, dan status modul.
      */
     public function savePolicy(): void
     {
@@ -341,10 +341,8 @@ final class OvertimeController extends Controller
             'max_hours'   => (float) ($_POST['max_hours'] ?? 0),
             'max_amount'  => (float) ($_POST['max_amount'] ?? 0),
             'min_minutes' => (int) ($_POST['min_minutes'] ?? 0),
-            'divisor'     => (float) ($_POST['divisor'] ?? 0),
-            'first'       => (float) ($_POST['first'] ?? 0),
-            'next'        => (float) ($_POST['next'] ?? 0),
-            'holiday'     => (float) ($_POST['holiday'] ?? 0),
+            'hourly_rates' => (array) ($_POST['hourly_rates'] ?? []),
+            'holiday'      => (float) ($_POST['holiday'] ?? 0),
         ], $this->employeeId());
 
         if (!$result['saved']) {
@@ -358,7 +356,7 @@ final class OvertimeController extends Controller
             'max_amount' => $policy['max_amount'],
         ]);
 
-        flash('success', 'Kebijakan lembur diperbarui: maksimum '
+        flash('success', 'Tarif tetap per jam dan kebijakan lembur diperbarui: maksimum '
             . number_id($policy['max_hours']) . ' jam/hari dan kompensasi maksimum '
             . ($policy['max_amount'] > 0 ? rupiah($policy['max_amount']) : 'tanpa batas') . '.');
         redirect('/overtime');
@@ -428,6 +426,7 @@ final class OvertimeController extends Controller
             'policy'      => $this->overtime->settings(),
             'basicSalary' => (float) (Database::value('SELECT basic_salary FROM employees WHERE id = ?', [$employeeId]) ?? 0),
             'preview'     => $this->overtime->policyPreview((float) (Database::value('SELECT basic_salary FROM employees WHERE id = ?', [$employeeId]) ?? 0)),
+            'holidayDates' => $this->overtime->holidayDates(),
             'month'      => $month,
             'monthLabel' => $this->monthLabel($month),
             'today'      => date('Y-m-d'),

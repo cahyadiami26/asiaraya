@@ -122,6 +122,9 @@ final class AttendanceModel
             return ['ok' => false, 'error' => 'Anda sudah melakukan check-in hari ini pada '
                 . substr((string) $context['attendance']['check_in_at'], 11, 5) . '.'];
         }
+        if ($context['attendance'] && (string) ($context['attendance']['status'] ?? '') === 'LEAVE') {
+            return ['ok' => false, 'error' => 'Hari ini tercatat sebagai cuti. Hubungi HR untuk mengoreksi presensi sebelum check-in.'];
+        }
 
         $lat = isset($input['lat']) && $input['lat'] !== '' ? (float) $input['lat'] : null;
         $lng = isset($input['lng']) && $input['lng'] !== '' ? (float) $input['lng'] : null;
@@ -180,7 +183,22 @@ final class AttendanceModel
             'updated_at'       => $now,
         ];
 
-        $id = Database::insert('attendance', $payload);
+        $existing = $context['attendance'];
+        if ($existing) {
+            // Baris ABSENT dibuat lebih awal oleh HR. Check-in memperbaiki baris
+            // itu (bukan membuat duplikat) dan mengembalikan potongan saldo cuti.
+            $id = (int) $existing['id'];
+            Database::transaction(function () use ($payload, $id, $existing): void {
+                $updates = $payload;
+                unset($updates['employee_id'], $updates['work_date'], $updates['created_at']);
+                Database::update('attendance', $updates, 'id = ?', [$id]);
+                if ((string) ($existing['status'] ?? '') === 'ABSENT') {
+                    (new AbsentLeaveDeductionModel())->revert($id);
+                }
+            });
+        } else {
+            $id = Database::insert('attendance', $payload);
+        }
 
         $message = $status === 'LATE'
             ? 'Check-in tercatat ' . $lateMinutes . ' menit setelah jam masuk (' . $context['shift_start'] . ').'
@@ -1104,7 +1122,7 @@ final class AttendanceModel
         );
     }
 
-    /** Create ABSENT rows for employees with no record on the given date. */
+    /** Create ABSENT rows and apply the configured leave debit once per new row. */
     public function markAbsent(string $date): int
     {
         $employees = Database::all(
@@ -1116,26 +1134,32 @@ final class AttendanceModel
 
         $count = 0;
         foreach ($employees as $employee) {
-            // Simpan shift terjadwal agar baris ALPA tidak kehilangan informasi shift.
-            $schedule = Database::one(
-                'SELECT sc.shift_id, s.operational_type
-                   FROM schedules sc
-                   JOIN work_shifts s ON s.id = sc.shift_id
-                  WHERE sc.employee_id = ? AND sc.start_date <= ? AND sc.end_date >= ?
-                  ORDER BY sc.start_date DESC, sc.id DESC LIMIT 1',
-                [(int) $employee['id'], $date, $date]
-            );
+            $employeeId = (int) $employee['id'];
+            Database::transaction(function () use ($employeeId, $date): void {
+                // Simpan shift terjadwal agar baris ALPA tidak kehilangan informasi shift.
+                $schedule = Database::one(
+                    'SELECT sc.shift_id, s.operational_type
+                       FROM schedules sc
+                       JOIN work_shifts s ON s.id = sc.shift_id
+                      WHERE sc.employee_id = ? AND sc.start_date <= ? AND sc.end_date >= ?
+                      ORDER BY sc.start_date DESC, sc.id DESC LIMIT 1',
+                    [$employeeId, $date, $date]
+                );
 
-            Database::insert('attendance', [
-                'employee_id'      => (int) $employee['id'],
-                'work_date'        => $date,
-                'shift_id'         => $schedule['shift_id'] ?? null,
-                'operational_type' => $schedule['operational_type'] ?? 'NORMAL',
-                'status'           => 'ABSENT',
-                'source'           => 'SYSTEM',
-                'created_at'       => date('Y-m-d H:i:s'),
-                'updated_at'       => date('Y-m-d H:i:s'),
-            ]);
+                $now = date('Y-m-d H:i:s');
+                $attendanceId = Database::insert('attendance', [
+                    'employee_id'      => $employeeId,
+                    'work_date'        => $date,
+                    'shift_id'         => $schedule['shift_id'] ?? null,
+                    'operational_type' => $schedule['operational_type'] ?? 'NORMAL',
+                    'status'           => 'ABSENT',
+                    'source'           => 'SYSTEM',
+                    'created_at'       => $now,
+                    'updated_at'       => $now,
+                ]);
+
+                (new AbsentLeaveDeductionModel())->apply($attendanceId, $employeeId, $date);
+            });
             $count++;
         }
         return $count;

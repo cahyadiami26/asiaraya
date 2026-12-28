@@ -67,7 +67,7 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
         <div class="form-grid three">
             <div class="field">
                 <label>Tanggal Lembur <span class="req">*</span></label>
-                <input class="input" type="date" name="work_date" value="<?= e($old['work_date'] ?? $today) ?>" required <?= $policy['enabled'] ? '' : 'disabled' ?>>
+                <input class="input" type="date" name="work_date" id="my-date" value="<?= e($old['work_date'] ?? $today) ?>" required <?= $policy['enabled'] ? '' : 'disabled' ?>>
             </div>
             <div class="field">
                 <label>Jam Mulai <span class="req">*</span></label>
@@ -202,7 +202,7 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
     <div class="flex-col gap-16">
         <section class="card">
             <div class="card__head"><div><h2>Tarif Lembur Anda</h2>
-                <div class="sub">Dihitung dari gaji pokok ÷ <?= number_id($policy['divisor']) ?>.</div></div></div>
+                <div class="sub"><?= $policy['fixed_rates_enabled'] ? 'Nominal tetap per jam sesuai tarif yang diatur HR.' : 'Skema lama berbasis gaji pokok ÷ ' . number_id($policy['divisor']) . '.' ?></div></div></div>
             <div class="card__body">
                 <div class="table-wrap" style="border:1px solid var(--line);border-radius:10px">
                     <table class="data">
@@ -210,20 +210,26 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
                         <tbody>
                         <?php foreach ($preview as $line): ?>
                             <tr>
-                                <td class="small"><?= (int) $line['hours'] ?> jam</td>
+                                <td class="small"><?= number_id($line['hours'], 1) ?> jam</td>
                                 <td class="num small"><?= rupiah($line['amount']) ?></td>
                                 <td class="num small"><?= rupiah($line['holiday']) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         <?php if (empty(array_filter($preview, static fn ($l) => $l['amount'] > 0))): ?>
-                            <tr><td colspan="3" class="small muted">Gaji pokok belum diatur, hubungi HR untuk perhitungan kompensasi.</td></tr>
+                            <tr><td colspan="3" class="small muted"><?= $policy['fixed_rates_enabled'] ? 'Tarif lembur belum menghasilkan nominal; hubungi HR untuk memeriksa pengaturan.' : 'Gaji pokok belum diatur, hubungi HR untuk perhitungan kompensasi.' ?></td></tr>
                         <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
                 <div class="ot-policy" style="margin-top:12px">
-                    <div><span class="k">Jam pertama</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
-                    <div><span class="k">Berikutnya</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
+                    <?php if ($policy['fixed_rates_enabled']): ?>
+                        <?php foreach (range(1, 12) as $rateHour): ?>
+                            <div><span class="k">Jam ke-<?= $rateHour ?></span><span class="v"><?= rupiah($policy['hourly_rates'][$rateHour]) ?> / jam</span></div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div><span class="k">Jam pertama (skema lama)</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
+                        <div><span class="k">Jam berikutnya (skema lama)</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
+                    <?php endif; ?>
                     <div><span class="k">Hari libur</span><span class="v">×<?= number_id($policy['holiday'], 1) ?></span></div>
                     <div><span class="k">Maks / hari</span><span class="v"><?= number_id($policy['max_hours']) ?> jam</span></div>
                     <div><span class="k">Kompensasi maks.</span><span class="v"><?= $policy['max_amount'] > 0 ? rupiah($policy['max_amount']) : 'Tanpa batas' ?></span></div>
@@ -274,6 +280,7 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
 (function () {
     var start = document.getElementById('my-start');
     var end = document.getElementById('my-end');
+    var dateInput = document.getElementById('my-date');
     var outHours = document.getElementById('estimate-hours');
     var outAmount = document.getElementById('estimate-amount');
     var form = document.getElementById('ot-form');
@@ -283,6 +290,9 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
     var divisor = <?= (float) $policy['divisor'] ?>;
     var first = <?= (float) $policy['first'] ?>;
     var next = <?= (float) $policy['next'] ?>;
+    var fixedRatesEnabled = <?= $policy['fixed_rates_enabled'] ? 'true' : 'false' ?>;
+    var hourlyRates = <?= json_encode(array_values($policy['hourly_rates']), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    var holidayDates = <?= json_encode($holidayDates ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
     var holidayMul = <?= (float) $policy['holiday'] ?>;
     var maxHours = <?= (float) $policy['max_hours'] ?>;
     var maxAmount = <?= (float) $policy['max_amount'] ?>;
@@ -301,14 +311,33 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
         var hours = Math.min(minutes / 60, maxHours);
         outHours.textContent = hours.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jam';
 
-        if (salary <= 0 || divisor <= 0) {
+        if (!fixedRatesEnabled && (salary <= 0 || divisor <= 0)) {
             outAmount.textContent = '—';
             return;
         }
-        var hourly = salary / divisor;
-        var firstHours = Math.min(1, hours);
-        var rest = Math.max(0, hours - 1);
-        var computed = firstHours * hourly * first + rest * hourly * next;
+        var computed = 0;
+        if (fixedRatesEnabled) {
+            var remaining = hours;
+            var hourIndex = 0;
+            while (remaining > 0.0001) {
+                var segmentHours = Math.min(1, remaining);
+                var rate = Number(hourlyRates[Math.min(hourIndex, 11)]) || 0;
+                computed += segmentHours * rate;
+                remaining -= segmentHours;
+                hourIndex++;
+            }
+        } else {
+            var hourly = salary / divisor;
+            var firstHours = Math.min(1, hours);
+            var rest = Math.max(0, hours - 1);
+            computed = firstHours * hourly * first + rest * hourly * next;
+        }
+
+        var selectedDate = dateInput ? dateInput.value : '';
+        var dayOfWeek = selectedDate ? new Date(selectedDate + 'T00:00:00').getDay() : -1;
+        var holiday = dayOfWeek === 0 || dayOfWeek === 6 || holidayDates.indexOf(selectedDate) !== -1;
+        if (holiday) { computed *= holidayMul; }
+
         var capped = maxAmount > 0 && computed > maxAmount;
         outAmount.textContent = money(capped ? maxAmount : computed) + (capped ? ' (maks.)' : '');
 
@@ -322,6 +351,7 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
 
     start.addEventListener('change', update);
     end.addEventListener('change', update);
+    if (dateInput) { dateInput.addEventListener('change', update); }
     update();
 })();
 </script>

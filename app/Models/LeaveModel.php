@@ -800,11 +800,14 @@ final class LeaveModel
 
             // Jangan menimpa presensi yang sudah ada (karyawan tetap masuk).
             if ($existing['check_in_at'] === null && in_array((string) $existing['status'], ['ABSENT'], true)) {
-                Database::update('attendance', [
-                    'status'     => 'LEAVE',
-                    'source'     => self::ATTENDANCE_SOURCE,
-                    'updated_at' => $now,
-                ], 'id = ?', [(int) $existing['id']]);
+                Database::transaction(function () use ($existing, $now): void {
+                    (new AbsentLeaveDeductionModel())->revert((int) $existing['id']);
+                    Database::update('attendance', [
+                        'status'     => 'LEAVE',
+                        'source'     => self::ATTENDANCE_SOURCE,
+                        'updated_at' => $now,
+                    ], 'id = ?', [(int) $existing['id']]);
+                });
                 $marked++;
             }
         }

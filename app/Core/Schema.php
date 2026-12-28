@@ -16,7 +16,7 @@ final class Schema
      * Versi skema. Naikkan saat batch baru menambah tabel/kolom; bootstrap
      * akan menjalankan ulang installer (idempoten) untuk basis data lama.
      */
-    public const VERSION = 24;
+    public const VERSION = 25;
 
     /** Additional indexes (created separately so both engines accept them). */
     private const INDEXES = [
@@ -37,6 +37,8 @@ final class Schema
         'CREATE INDEX IF NOT EXISTS idx_payroll_periods_bu ON payroll_periods (business_unit_id, period_year, period_month)',
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_payroll_period ON payroll_periods (business_unit_id, period_year, period_month)',
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_attendance_day ON attendance (employee_id, work_date)',
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_absent_leave_attendance ON attendance_absent_leave_deductions (attendance_id)',
+        'CREATE INDEX IF NOT EXISTS idx_absent_leave_employee_year ON attendance_absent_leave_deductions (employee_id, period_year)',
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_employee_code ON employees (employee_code)',
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_id_sequences_scope ON id_sequences (scope_key)',
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_setting_key ON settings (setting_key)',
