@@ -78,6 +78,55 @@ flag = RESIGN, resign_date disimpan, sesi login dicabut pada login berikutnya
 Untuk proses serah terima lengkap (aset, clearance, BAST), gunakan modul
 **Offboarding** (berkas 15) — modul ini hanya menonaktifkan data kepegawaian.
 
+### 3.4 Import roster XLSX
+
+`database/import_employees.php` membaca workbook langsung (tanpa menyalin data
+pribadi atau URL dokumen ke source code/SQL). Secara default berkas yang dibaca
+adalah `database/employees-20261228.xlsx`; lokasi lain dapat dikirim dengan
+`--file=PATH`. Dibutuhkan PHP CLI 8, ekstensi `zip`, dan `SimpleXML`. Sebelum
+`--apply`, pastikan konfigurasi menunjuk ke database target yang benar dan skema
+sudah terpasang; importer ini tidak menjalankan seeder demo.
+
+```bash
+php database/import_employees.php --file=database/employees-20261228.xlsx
+php database/import_employees.php --apply --file=database/employees-20261228.xlsx
+```
+
+Pemanggilan pertama hanya **dry-run** dan tidak membuka koneksi database.
+`--apply` menjalankan impor dalam satu transaksi; baris organisasi dipakai ulang
+berdasarkan nama dan karyawan dicocokkan berdasarkan Employee ID. Default-nya
+karyawan yang sudah ada dilewati. `--update-existing` memperbarui field yang
+berasal dari workbook, tetapi **tidak** mengganti password, role, atau flag
+akun. Konflik email dengan Employee ID lain membatalkan transaksi.
+
+Pemetaan inti: Company Unit → business unit; Department → departemen per unit;
+Position → posisi per departemen; Employee ID → employee code + username;
+Company Email → email akun; Basic Salary → gaji pokok; Start/End Date → tanggal
+bergabung/kontrak; PTKP Status → `tax_status`; atasan dihubungkan lewat
+Direct Manager ID. Status `contract`/`permanent` menjadi `PKWT`/`PKWTT`.
+Komponen benefit/deduction yang didukung disimpan sebagai `salary_components`
+dan `employee_components`; komponen baru bertipe tetap, taxable, dan bukan dasar
+BPJS; gaji standar posisi baru memakai median gaji pokok karyawan pada posisi
+tersebut. Verifikasi kebijakan payroll/pajak sebelum memproses gaji. Semua akun
+baru memakai role `KARYAWAN` (file
+sumber tidak mengatur hak akses), dan kata sandi standar disimpan sebagai hash.
+Minta karyawan mengganti kata sandi awal setelah login.
+
+Importer **tidak** membuat jadwal shift, jenis/saldo cuti, geofence, maupun
+kebijakan payroll karena workbook tidak menetapkan kebijakan tersebut. Nomor
+keanggotaan BPJS tidak diimpor karena aplikasi menghitung BPJS dari kebijakan
+global; potongan sumber berlabel BPJS dilewati agar tidak dihitung dua kali.
+Kolom yang belum didukung skema aplikasi—termasuk nomor identitas, kontak
+emergency, data tempat lahir, klasifikasi pajak Gross/Nett, dan URL dokumen
+bertanda tangan—tidak disimpan. Untuk jadwal/pajak/BPJS dan role HR/FIN/ADMIN,
+lanjutkan konfigurasi melalui aplikasi dan verifikasi kebijakan perusahaan.
+
+Jika dry-run mendeteksi tanggal bergabung di masa depan, `--apply` menolak
+seluruh transaksi tanpa konfirmasi eksplisit. Setelah memeriksa roster,
+`--activate-future-joiners` dapat dipakai bersama `--apply` hanya bila akun
+tersebut memang boleh aktif sebelum tanggal bergabung (aplikasi belum memiliki
+status prakerja).
+
 ## 4. Status & kondisi
 
 | Field | Nilai | Arti |

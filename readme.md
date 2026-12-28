@@ -190,6 +190,9 @@ cp database/demo-preview.sqlite storage/database.sqlite
 * Halaman detail: masa kerja, status kontrak, presensi bulan ini, saldo cuti,
   slip gaji terakhir, log aktivitas, dan aksi **tandai resign** (soft, data tetap).
 * Flag kontrak diperbarui otomatis saat direktori dibuka.
+* Impor roster XLSX tersedia lewat `php database/import_employees.php` (dry-run)
+  dan `--apply`; pemetaan, batasan, serta opsi update dijelaskan di
+  [`docs/workflow/03-kepegawaian.md`](docs/workflow/03-kepegawaian.md).
 
 ---
 
@@ -2077,6 +2080,7 @@ app/
 database/
   schema.sql             # skema kanonik MySQL (portabel; dipakai SQLite preview)
   seed.php               # data contoh PT Asia Raya Group (orkestrator)
+  import_employees.php   # dry-run/import roster XLSX, terpisah dari data demo
   seed_documents.php     # 135 dokumen kepegawaian + PDF contoh, 24 riwayat jabatan
   seed_payroll.php       # 36 periode payroll (Feb–Okt 2026) + 75 bukti potong 1721-A1
   seed_api.php           # token demo REST API (khusus instalasi demo)
