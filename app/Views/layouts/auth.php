@@ -47,6 +47,6 @@ $companyTouchIconUrl = company_logo_icon_url(192);
     <?= icon('info') ?> Anda sedang offline. Halaman aplikasi membutuhkan koneksi internet.
 </div>
 <script>window.HRIS_BASE = <?= json_encode(base_path()) ?>;</script>
-<script src="<?= asset('js/app.js') ?>?v=<?= APP_BUILD ?>-pwa"></script>
+<script src="<?= asset('js/app.js') ?>?v=<?= APP_BUILD ?>-pwa-install-fallback"></script>
 </body>
 </html>

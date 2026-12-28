@@ -282,6 +282,33 @@
       || window.navigator.standalone === true;
   }
 
+  function isMobileDevice() {
+    var ua = window.navigator.userAgent || '';
+    var isIPadOS = window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+    return !!((window.navigator.userAgentData && window.navigator.userAgentData.mobile)
+      || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+      || isIPadOS);
+  }
+
+  function isIOSDevice() {
+    var ua = window.navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua)
+      || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  }
+
+  function showManualInstallHelp() {
+    var message = isIOSDevice()
+      ? 'Untuk memasang HRIS di iPhone/iPad: ketuk Bagikan (ikon kotak dengan panah ke atas), pilih “Tambahkan ke Layar Utama”, lalu ketuk “Tambahkan”.'
+      : 'Untuk memasang HRIS: buka menu browser (⋮), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”. Jika opsi tidak tersedia, buka HRIS di Chrome atau Edge dan pastikan aplikasi belum terpasang.';
+    window.alert(message);
+  }
+
+  // iOS Safari does not dispatch beforeinstallprompt. Show a manual-install
+  // fallback on mobile; use the native prompt when a supporting browser offers it.
+  if (!isStandaloneApp() && isMobileDevice()) {
+    showInstallButtons(true);
+  }
+
   window.addEventListener('beforeinstallprompt', function (event) {
     if (isStandaloneApp()) { return; }
     event.preventDefault();
@@ -291,7 +318,14 @@
 
   document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-pwa-install]');
-    if (!button || !installPrompt) { return; }
+    if (!button) { return; }
+    if (!installPrompt) {
+      if (!isStandaloneApp() && isMobileDevice()) {
+        event.preventDefault();
+        showManualInstallHelp();
+      }
+      return;
+    }
     event.preventDefault();
 
     var prompt = installPrompt;
