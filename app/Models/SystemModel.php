@@ -64,6 +64,14 @@ final class SystemModel
         'password_resets',
     ];
 
+    /** Data payroll karyawan yang dapat dihapus tersendiri dari menu reset. */
+    private const PAYROLL = [
+        'payroll_item_components',
+        'payroll_items',
+        'payroll_periods',
+        'tax_slips',
+    ];
+
     /** Master data. */
     private const MASTER = [
         'business_units',
@@ -90,6 +98,7 @@ final class SystemModel
         'payroll_item_components' => 'Komponen slip gaji',
         'payroll_items'           => 'Slip gaji',
         'payroll_periods'         => 'Periode payroll',
+        'tax_slips'               => 'Bukti potong pajak',
         'employee_components'     => 'Penugasan komponen gaji',
         'expense_claims'          => 'Klaim & reimbursement',
         'training_participants'   => 'Peserta pelatihan',
@@ -147,12 +156,14 @@ final class SystemModel
         return [
             'rows'            => $rows,
             'operational'     => array_sum(array_map(fn (string $t): int => $rows[$t] ?? 0, self::OPERATIONAL)),
+            'payroll'         => array_sum(array_map(fn (string $t): int => $rows[$t] ?? 0, self::PAYROLL)),
             'master'          => array_sum(array_map(fn (string $t): int => $rows[$t] ?? 0, self::MASTER)),
             'employees'       => $employees,
             'employees_other' => max(0, $employees - 1),
             'uploads'         => count($uploads),
             'upload_bytes'    => array_sum($uploads),
             'operational_tables' => count(self::OPERATIONAL),
+            'payroll_tables'  => count(self::PAYROLL),
             'master_tables'   => count(self::MASTER),
         ];
     }
@@ -208,7 +219,7 @@ final class SystemModel
     /**
      * Jalankan reset.
      *
-     * @param array{data?:bool,master?:bool,employees?:bool,uploads?:bool} $options
+     * @param array{data?:bool,master?:bool,employees?:bool,uploads?:bool,payroll_only?:bool} $options
      * @return array{log:array<int,string>,summary:array<string,int>}
      */
     public function reset(array $options, array $admin): array
@@ -217,64 +228,85 @@ final class SystemModel
         $summary = ['rows' => 0, 'tables' => 0, 'employees' => 0, 'uploads' => 0, 'upload_bytes' => 0];
         $adminId = (int) $admin['id'];
 
-        if (!empty($options['data'])) {
-            foreach (self::OPERATIONAL as $table) {
-                if (!Database::tableExists($table)) {
-                    continue;
+        if (!empty($options['payroll_only'])) {
+            $deleted = Database::transaction(static function (): array {
+                $rows = 0;
+                $tables = 0;
+                foreach (self::PAYROLL as $table) {
+                    if (!Database::tableExists($table)) {
+                        continue;
+                    }
+                    $count = Database::delete($table, '1 = 1');
+                    $rows += $count;
+                    if ($count > 0) {
+                        $tables++;
+                    }
                 }
-                $deleted = Database::delete($table, '1 = 1');
-                $summary['rows'] += $deleted;
-                if ($deleted > 0) {
-                    $summary['tables']++;
+                return ['rows' => $rows, 'tables' => $tables];
+            });
+            $summary['rows'] = $deleted['rows'];
+            $summary['tables'] = $deleted['tables'];
+            $log[] = 'Hanya data payroll karyawan dibersihkan: ' . $summary['rows'] . ' baris dari ' . $summary['tables'] . ' tabel (periode, slip, rincian, dan bukti potong pajak).';
+        } else {
+            if (!empty($options['data'])) {
+                foreach (self::OPERATIONAL as $table) {
+                    if (!Database::tableExists($table)) {
+                        continue;
+                    }
+                    $deleted = Database::delete($table, '1 = 1');
+                    $summary['rows'] += $deleted;
+                    if ($deleted > 0) {
+                        $summary['tables']++;
+                    }
                 }
+                $log[] = 'Data operasional dibersihkan: ' . $summary['rows'] . ' baris dari ' . $summary['tables'] . ' tabel.';
             }
-            $log[] = 'Data operasional dibersihkan: ' . $summary['rows'] . ' baris dari ' . $summary['tables'] . ' tabel.';
-        }
 
-        if (!empty($options['master'])) {
-            // Kosongkan rujukan organisasi milik administrator sebelum master dihapus.
-            Database::update('employees', [
-                'business_unit_id'  => null,
-                'department_id'     => null,
-                'position_id'       => null,
-                'direct_manager_id' => null,
-            ], 'id = ?', [$adminId]);
-
-            $masterRows = 0;
-            foreach (self::MASTER as $table) {
-                if (!Database::tableExists($table)) {
-                    continue;
-                }
-                $masterRows += Database::delete($table, '1 = 1');
-            }
-            $summary['rows'] += $masterRows;
-            $log[] = 'Master data organisasi dihapus: ' . $masterRows . ' baris.';
-        }
-
-        if (!empty($options['employees'])) {
-            // Lepas relasi atasan pada akun admin agar tidak menunjuk karyawan terhapus.
-            Database::update('employees', ['direct_manager_id' => null], 'id = ?', [$adminId]);
-
-            $removed = Database::delete('employees', 'id <> ?', [$adminId]);
             if (!empty($options['master'])) {
+                // Kosongkan rujukan organisasi milik administrator sebelum master dihapus.
                 Database::update('employees', [
-                    'business_unit_id' => null,
-                    'department_id'    => null,
-                    'position_id'      => null,
+                    'business_unit_id'  => null,
+                    'department_id'     => null,
+                    'position_id'       => null,
+                    'direct_manager_id' => null,
                 ], 'id = ?', [$adminId]);
-            }
-            $summary['employees'] = $removed;
-            $log[] = 'Karyawan dihapus: ' . $removed . ' akun (akun administrator dipertahankan).';
-        }
 
-        if (!empty($options['uploads'])) {
-            foreach ($this->uploadFiles((string) ($admin['photo'] ?? '')) as $path => $size) {
-                if (@unlink($path)) {
-                    $summary['uploads']++;
-                    $summary['upload_bytes'] += $size;
+                $masterRows = 0;
+                foreach (self::MASTER as $table) {
+                    if (!Database::tableExists($table)) {
+                        continue;
+                    }
+                    $masterRows += Database::delete($table, '1 = 1');
                 }
+                $summary['rows'] += $masterRows;
+                $log[] = 'Master data organisasi dihapus: ' . $masterRows . ' baris.';
             }
-            $log[] = 'Berkas unggahan dihapus: ' . $summary['uploads'] . ' file (' . $this->formatBytes($summary['upload_bytes']) . ').';
+
+            if (!empty($options['employees'])) {
+                // Lepas relasi atasan pada akun admin agar tidak menunjuk karyawan terhapus.
+                Database::update('employees', ['direct_manager_id' => null], 'id = ?', [$adminId]);
+
+                $removed = Database::delete('employees', 'id <> ?', [$adminId]);
+                if (!empty($options['master'])) {
+                    Database::update('employees', [
+                        'business_unit_id' => null,
+                        'department_id'    => null,
+                        'position_id'      => null,
+                    ], 'id = ?', [$adminId]);
+                }
+                $summary['employees'] = $removed;
+                $log[] = 'Karyawan dihapus: ' . $removed . ' akun (akun administrator dipertahankan).';
+            }
+
+            if (!empty($options['uploads'])) {
+                foreach ($this->uploadFiles((string) ($admin['photo'] ?? '')) as $path => $size) {
+                    if (@unlink($path)) {
+                        $summary['uploads']++;
+                        $summary['upload_bytes'] += $size;
+                    }
+                }
+                $log[] = 'Berkas unggahan dihapus: ' . $summary['uploads'] . ' file (' . $this->formatBytes($summary['upload_bytes']) . ').';
+            }
         }
 
         // Cache & sesi sisa ujicoba

@@ -1705,7 +1705,8 @@ select.select[multiple] option:checked {
   transition: border-color .12s, background .12s;
 }
 .reset-option:hover { border-color: var(--teal-400); background: #fff; }
-.reset-option input[type="checkbox"] {
+.reset-option input[type="checkbox"],
+.reset-option input[type="radio"] {
   margin-top: 2px;
   width: 15px;
   height: 15px;

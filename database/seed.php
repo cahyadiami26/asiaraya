@@ -620,6 +620,7 @@ return static function (): array {
         ['attendance_photo_quality', '70', 'attendance'],
         // overtime
         ['overtime_enabled', '1', 'overtime'],
+        ['overtime_rate_mode', 'GOVERNMENT', 'overtime'],
         ['overtime_first_hour_multiplier', '1.5', 'overtime'],
         ['overtime_next_hour_multiplier', '2', 'overtime'],
         ['overtime_holiday_multiplier', '2', 'overtime'],

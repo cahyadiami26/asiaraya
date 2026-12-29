@@ -140,16 +140,21 @@ final class ComponentController extends Controller
             back('/components');
         }
 
-        $usage = $this->salary->componentUsage((int) $id);
-        if ($usage['assignments'] > 0) {
-            flash('error', 'Komponen "' . $component['name'] . '" masih ditugaskan ke ' . $usage['assignments']
-                . ' karyawan. Lepas penugasan atau nonaktifkan komponen terlebih dahulu.');
-            back('/components');
+        $result = $this->salary->deleteComponent((int) $id);
+        if (!$result['deleted']) {
+            $this->abort(404, 'Komponen gaji sudah tidak tersedia.');
         }
 
-        $this->salary->deleteComponent((int) $id);
-        Audit::log('component.delete', 'salary_component', (int) $id, ['code' => $component['code']]);
-        flash('success', 'Komponen ' . $component['name'] . ' dihapus.');
+        Audit::log('component.delete', 'salary_component', (int) $id, [
+            'code' => $component['code'],
+            'assignments_removed' => $result['assignments'],
+        ]);
+        $message = 'Jenis komponen ' . $component['name'] . ' dihapus.';
+        if ($result['assignments'] > 0) {
+            $message .= ' ' . $result['assignments'] . ' penugasan karyawan ikut dihapus.';
+        }
+        $message .= ' Rincian payroll yang sudah tersimpan tetap dipertahankan.';
+        flash('success', $message);
         redirect('/components');
     }
 

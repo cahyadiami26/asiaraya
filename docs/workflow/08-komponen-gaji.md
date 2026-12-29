@@ -100,5 +100,8 @@ tabel `salary_components` dan `employee_components`.
   (`/settings?tab=payroll`).
 * Metode PPh: `TER` (tarif efektif bulanan, default), `FLAT` (persen tetap),
   `PROGRESSIVE` (proyeksi setahun memakai lapisan UU HPP).
+* Jenis tunjangan/potongan non-sistem dapat dihapus dari daftar. Penugasan
+  karyawan terkait ikut dihapus secara transaksional, sedangkan rincian payroll
+  yang sudah tersimpan sebagai snapshot tetap dipertahankan.
 * Perubahan komponen tidak mengubah slip yang sudah `PAID` (data tersimpan pada
   `payroll_items`).

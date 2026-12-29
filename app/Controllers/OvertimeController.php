@@ -337,10 +337,14 @@ final class OvertimeController extends Controller
     public function savePolicy(): void
     {
         $result = $this->overtime->savePolicy([
-            'enabled'     => (int) ($_POST['enabled'] ?? 0),
-            'max_hours'   => (float) ($_POST['max_hours'] ?? 0),
-            'max_amount'  => (float) ($_POST['max_amount'] ?? 0),
-            'min_minutes' => (int) ($_POST['min_minutes'] ?? 0),
+            'enabled'      => (int) ($_POST['enabled'] ?? 0),
+            'rate_mode'    => (string) ($_POST['rate_mode'] ?? $this->overtime->settings()['rate_mode']),
+            'max_hours'    => (float) ($_POST['max_hours'] ?? 0),
+            'max_amount'   => (float) ($_POST['max_amount'] ?? 0),
+            'min_minutes'  => (int) ($_POST['min_minutes'] ?? 0),
+            'divisor'      => (float) ($_POST['divisor'] ?? 0),
+            'first'        => (float) ($_POST['first'] ?? 0),
+            'next'         => (float) ($_POST['next'] ?? 0),
             'hourly_rates' => (array) ($_POST['hourly_rates'] ?? []),
             'holiday'      => (float) ($_POST['holiday'] ?? 0),
         ], $this->employeeId());
@@ -352,11 +356,13 @@ final class OvertimeController extends Controller
 
         $policy = $this->overtime->settings();
         Audit::log('overtime.policy', 'settings', null, [
+            'rate_mode'  => $policy['rate_mode'],
             'max_hours'  => $policy['max_hours'],
             'max_amount' => $policy['max_amount'],
         ]);
 
-        flash('success', 'Tarif tetap per jam dan kebijakan lembur diperbarui: maksimum '
+        $scheme = $policy['fixed_rates_enabled'] ? 'tarif nominal tetap' : 'tarif standar pemerintah';
+        flash('success', 'Skema ' . $scheme . ' dan kebijakan lembur diperbarui: batas maksimum '
             . number_id($policy['max_hours']) . ' jam/hari dan kompensasi maksimum '
             . ($policy['max_amount'] > 0 ? rupiah($policy['max_amount']) : 'tanpa batas') . '.');
         redirect('/overtime');

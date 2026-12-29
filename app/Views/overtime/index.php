@@ -179,7 +179,7 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
         <div class="flex wrap small muted" style="gap:14px;margin-top:10px">
             <span><span class="dot" style="background:var(--teal-500)"></span> Jam lembur terjadwal &amp; disetujui</span>
             <span><span class="dot" style="background:#dbe4ee"></span> Akhir pekan / hari besar</span>
-            <span style="margin-left:auto"><?= $policy['fixed_rates_enabled'] ? 'Tarif tetap: nominal berbeda untuk jam ke-1 sampai ke-12' : 'Tarif lama: gaji pokok ÷ ' . number_id($policy['divisor']) . ' · jam 1 ×' . number_id($policy['first'], 1) . ' · berikutnya ×' . number_id($policy['next'], 1) ?></span>
+            <span style="margin-left:auto"><?= $policy['fixed_rates_enabled'] ? 'Tarif tetap: nominal berbeda untuk jam ke-1 sampai ke-12' : 'Skema pemerintah: gaji pokok ÷ ' . number_id($policy['divisor']) . ' · jam 1 ×' . number_id($policy['first'], 1) . ' · berikutnya ×' . number_id($policy['next'], 1) ?></span>
         </div>
     </div>
 </section>
@@ -416,15 +416,15 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
             </div>
             <div class="card__body">
                 <div class="ot-policy">
-                    <div><span class="k">Skema tarif</span><span class="v"><?= $policy['fixed_rates_enabled'] ? 'Nominal tetap per jam' : 'Gaji pokok ÷ ' . number_id($policy['divisor']) ?></span></div>
+                    <div><span class="k">Skema tarif</span><span class="v"><?= $policy['fixed_rates_enabled'] ? 'Nominal tetap per jam' : 'Standar pemerintah · gaji ÷ ' . number_id($policy['divisor']) ?></span></div>
                     <div><span class="k">Maks / hari</span><span class="v"><?= number_id($policy['max_hours']) ?> jam</span></div>
                     <?php if ($policy['fixed_rates_enabled']): ?>
                         <?php foreach (range(1, 12) as $rateHour): ?>
                             <div><span class="k">Jam ke-<?= $rateHour ?></span><span class="v"><?= rupiah($policy['hourly_rates'][$rateHour]) ?> / jam</span></div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <div><span class="k">Jam pertama (skema lama)</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
-                        <div><span class="k">Jam berikutnya (skema lama)</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
+                        <div><span class="k">Jam pertama (skema pemerintah)</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
+                        <div><span class="k">Jam berikutnya (skema pemerintah)</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
                     <?php endif; ?>
                     <div><span class="k">Hari libur</span><span class="v">×<?= number_id($policy['holiday'], 1) ?></span></div>
                     <div><span class="k">Min / pengajuan</span><span class="v"><?= number_id($policy['min_minutes']) ?> menit</span></div>
@@ -466,20 +466,20 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
                 <?php if ($isHr): ?>
                 <details class="policy-edit" style="margin-top:12px">
                     <summary><?= icon('sliders', 'ico') ?> Ubah batas &amp; tarif per jam</summary>
-                    <form method="post" action="<?= url('overtime/policy') ?>" class="policy-edit__body">
+                    <form method="post" action="<?= url('overtime/policy') ?>" class="policy-edit__body" data-overtime-policy-form>
                         <?= csrf_field() ?>
-                        <?php if (!$policy['fixed_rates_enabled']): ?>
-                            <div class="alert alert-info" style="margin-bottom:12px;padding:9px 11px">
-                                <?= icon('info') ?>
-                                <div class="small">Database masih memakai skema lama berbasis gaji dan multiplier. Isi semua tarif tetap di bawah ini; setelah disimpan, tarif tersebut dipakai dalam kalkulasi lembur.</div>
+                        <?php if (!empty($policy['rate_mode_warning'])): ?>
+                            <div class="alert alert-warning" style="margin-bottom:12px;padding:9px 11px">
+                                <?= icon('alert') ?>
+                                <div class="small">Mode tarif tetap belum memiliki seluruh nominal. Perhitungan sementara memakai skema standar pemerintah; lengkapi tarif jam ke-1 sampai batas harian bila ingin menggunakan tarif tetap.</div>
                             </div>
                         <?php endif; ?>
                         <div class="form-grid">
                             <div class="field">
-                                <label>Maksimum Jam / Hari <span class="req">*</span></label>
+                                <label>Maksimum Jam Lembur per Hari <span class="req">*</span></label>
                                 <input class="input" type="number" name="max_hours" min="1" max="12" step="0.5"
                                        value="<?= e(number_format((float) $policy['max_hours'], 1, '.', '')) ?>" required>
-                                <span class="hint">Pengajuan, penugasan terjadwal, dan jam aktual di atas nilai ini ditolak.</span>
+                                <span class="hint">Batas ini berlaku untuk total jam lembur karyawan pada tanggal yang sama, termasuk beberapa pengajuan.</span>
                             </div>
                             <div class="field">
                                 <label>Maksimum Kompensasi (Rp)</label>
@@ -492,18 +492,11 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
                                 <input class="input" type="number" name="min_minutes" min="0" max="720" step="5"
                                        value="<?= e((int) $policy['min_minutes']) ?>">
                             </div>
-                            <?php foreach (range(1, 12) as $rateHour): ?>
-                                <div class="field">
-                                    <label>Tarif Jam ke-<?= $rateHour ?> (Rp/jam) <span class="req">*</span></label>
-                                    <input class="input" type="number" name="hourly_rates[<?= $rateHour ?>]" min="0" max="100000000" step="1"
-                                           value="<?= $policy['hourly_rates'][$rateHour] !== null ? e($policy['hourly_rates'][$rateHour]) : '' ?>" required>
-                                </div>
-                            <?php endforeach; ?>
                             <div class="field">
                                 <label>Multiplier Hari Libur</label>
                                 <input class="input" type="number" name="holiday" min="1" max="5" step="0.1"
                                        value="<?= e($policy['holiday']) ?>" required>
-                                <span class="hint">Tarif tetap di atas dikalikan nilai ini pada akhir pekan/hari libur.</span>
+                                <span class="hint">Diterapkan pada akhir pekan dan tanggal yang terdaftar sebagai hari libur.</span>
                             </div>
                             <div class="field">
                                 <label>Status Modul</label>
@@ -514,12 +507,83 @@ $monthTotalHours = array_sum(array_column($daily, 'hours'));
                                 </label>
                             </div>
                         </div>
+
+                        <div class="field" style="margin-top:14px">
+                            <label>Skema Perhitungan Tarif <span class="req">*</span></label>
+                            <div class="form-grid two" role="radiogroup" aria-label="Skema perhitungan tarif lembur">
+                                <label class="checkbox" style="border:1px solid var(--line);border-radius:9px;padding:10px">
+                                    <input type="radio" name="rate_mode" value="FIXED" <?= $policy['rate_mode'] === 'FIXED' ? 'checked' : '' ?>>
+                                    <span><b>Tarif nominal tetap per jam</b><br><span class="muted small">Tetapkan nominal berbeda untuk jam ke-1, ke-2, dan seterusnya.</span></span>
+                                </label>
+                                <label class="checkbox" style="border:1px solid var(--line);border-radius:9px;padding:10px">
+                                    <input type="radio" name="rate_mode" value="GOVERNMENT" <?= $policy['rate_mode'] === 'GOVERNMENT' ? 'checked' : '' ?>>
+                                    <span><b>Skema standar pemerintah</b><br><span class="muted small">Pakai pembagi gaji dan multiplier jam seperti pengaturan sebelumnya.</span></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div data-overtime-rate-panel="FIXED" <?= $policy['rate_mode'] === 'FIXED' ? '' : 'hidden' ?> style="margin-top:12px">
+                            <b class="small">Tarif nominal tetap (Rp per jam)</b>
+                            <div class="form-grid" style="margin-top:8px">
+                                <?php foreach (range(1, 12) as $rateHour): ?>
+                                    <div class="field">
+                                        <label>Tarif Jam ke-<?= $rateHour ?> (Rp/jam) <span class="req">*</span></label>
+                                        <input class="input" type="number" name="hourly_rates[<?= $rateHour ?>]" min="0" max="100000000" step="1"
+                                               value="<?= $policy['hourly_rates'][$rateHour] !== null ? e($policy['hourly_rates'][$rateHour]) : '' ?>" required
+                                               <?= $policy['rate_mode'] === 'FIXED' ? '' : 'disabled' ?>>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="hint">Tarif masing-masing jam dikalikan multiplier hari libur di atas saat lembur berlangsung pada akhir pekan/hari libur.</div>
+                        </div>
+
+                        <div data-overtime-rate-panel="GOVERNMENT" <?= $policy['rate_mode'] === 'GOVERNMENT' ? '' : 'hidden' ?> style="margin-top:12px">
+                            <b class="small">Parameter skema standar pemerintah</b>
+                            <div class="form-grid" style="margin-top:8px">
+                                <div class="field">
+                                    <label>Pembagi Upah per Jam</label>
+                                    <input class="input" type="number" name="divisor" min="1" max="400" step="1"
+                                           value="<?= e($policy['divisor']) ?>" required <?= $policy['rate_mode'] === 'GOVERNMENT' ? '' : 'disabled' ?>>
+                                    <span class="hint">Umumnya 173 jam per bulan.</span>
+                                </div>
+                                <div class="field">
+                                    <label>Multiplier Jam Pertama</label>
+                                    <input class="input" type="number" name="first" min="1" max="5" step="0.1"
+                                           value="<?= e($policy['first']) ?>" required <?= $policy['rate_mode'] === 'GOVERNMENT' ? '' : 'disabled' ?>>
+                                </div>
+                                <div class="field">
+                                    <label>Multiplier Jam Berikutnya</label>
+                                    <input class="input" type="number" name="next" min="1" max="5" step="0.1"
+                                           value="<?= e($policy['next']) ?>" required <?= $policy['rate_mode'] === 'GOVERNMENT' ? '' : 'disabled' ?>>
+                                </div>
+                            </div>
+                            <div class="hint">Rumus memakai gaji pokok bulanan ÷ pembagi; jam pertama dan berikutnya mengikuti multiplier di atas. Multiplier hari libur tetap berlaku.</div>
+                        </div>
+
                         <div class="hint" style="margin-top:8px">
-                            Tarif tetap berlaku per jam pada hari kerja. Tarif akhir pekan/hari libur memakai pengali di atas.
-                            Perubahan langsung berlaku untuk kalkulasi berikutnya; lembur yang sudah <b>disetujui</b> tidak dihitung ulang.
+                            Batas jam harian juga diperiksa saat pengajuan, penjadwalan massal, perubahan jam, dan input jam aktual. Perubahan tarif tidak menghitung ulang lembur yang sudah disetujui.
                         </div>
                         <button class="btn btn-primary btn-sm" type="submit" style="margin-top:10px"><?= icon('check') ?> Simpan Kebijakan</button>
                     </form>
+                    <script>
+                    (function () {
+                        var form = document.querySelector('[data-overtime-policy-form]');
+                        if (!form) return;
+                        var radios = form.querySelectorAll('input[name="rate_mode"]');
+                        var panels = form.querySelectorAll('[data-overtime-rate-panel]');
+                        function syncRatePanel() {
+                            var selected = form.querySelector('input[name="rate_mode"]:checked');
+                            var mode = selected ? selected.value : 'GOVERNMENT';
+                            panels.forEach(function (panel) {
+                                var active = panel.getAttribute('data-overtime-rate-panel') === mode;
+                                panel.hidden = !active;
+                                panel.querySelectorAll('input').forEach(function (input) { input.disabled = !active; });
+                            });
+                        }
+                        radios.forEach(function (radio) { radio.addEventListener('change', syncRatePanel); });
+                        syncRatePanel();
+                    })();
+                    </script>
                 </details>
                 <?php endif; ?>
             </div>

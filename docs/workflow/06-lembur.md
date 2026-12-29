@@ -9,8 +9,9 @@
 * **Lembur terjadwal** oleh HR (massal untuk unit/departemen/karyawan).
 * Validasi kebijakan: status aktif lembur, minimal menit, maksimal jam/hari,
   dan batas nominal kompensasi.
-* **Perhitungan kompensasi**: gaji pokok ÷ pembagi (default 173) × pengali
-  (jam pertama, jam berikutnya, hari libur).
+* **Perhitungan kompensasi yang dapat dipilih HR**: tarif nominal tetap per jam
+  (jam ke-1 dan seterusnya) atau skema standar pemerintah berbasis gaji pokok ÷
+  pembagi (default 173) × multiplier jam pertama/berikutnya dan hari libur.
 * **Approval dua tahap**: atasan langsung → HR.
 * **Input jam aktual** oleh HR sebelum/setelah persetujuan final.
 * Pembatalan oleh HR atau pemohon (sebelum diproses).
@@ -92,13 +93,14 @@ memutus pengajuannya sendiri. Aturannya:
 
 | Pengaturan | Default | Arti |
 |------------|---------|------|
-| `overtime_enabled` | aktif | Tombol pengajuan tersedia |
-| `overtime_hour_1_amount` … `overtime_hour_12_amount` | diisi HR | Nominal Rupiah tetap yang dapat diatur sendiri untuk setiap jam sampai batas 12 jam |
-| `overtime_holiday_multiplier` | 2 | Pengali tarif tetap pada hari libur |
-| Tarif tetap belum tersimpan | — | Sementara memakai skema lama `overtime_divisor` + multiplier jam pertama/berikutnya hingga HR menyimpan semua tarif baru |
-| `overtime_max_hours` | 4 | Maksimal jam per pengajuan |
-| `overtime_min_minutes` | 30 | Minimal durasi lembur |
-| `overtime_max_compensation` | 0 (tanpa batas) | Plafon nominal |
+| `overtime_rate_mode` | `GOVERNMENT` | Pilihan HR antara `FIXED` (nominal tetap per jam) dan `GOVERNMENT` (skema standar pemerintah/pengaturan multiplier sebelumnya) |
+| `overtime_hour_1_amount` … `overtime_hour_12_amount` | diatur HR bila `FIXED` | Nominal per jam ke-1 sampai batas harian; tarif hari libur menggunakan multiplier yang ditetapkan |
+| `overtime_divisor` | 173 | Pembagi gaji bulanan untuk tarif per jam pada skema `GOVERNMENT` |
+| `overtime_first_hour_multiplier` / `overtime_next_hour_multiplier` | 1,5 / 2 | Multiplier jam pertama dan jam berikutnya pada skema `GOVERNMENT` |
+| `overtime_holiday_multiplier` | 2 | Pengali tambahan pada akhir pekan/hari libur untuk kedua skema |
+| `overtime_max_hours` | 4 | Batas total jam per karyawan per hari (akumulasi beberapa pengajuan, penjadwalan, dan jam aktual) |
+| `overtime_min_minutes` | 30 | Minimal durasi setiap pengajuan |
+| `overtime_max_compensation` | 0 (tanpa batas) | Plafon kompensasi per pengajuan |
 
 ## 4. Status
 

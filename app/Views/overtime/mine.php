@@ -202,7 +202,7 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
     <div class="flex-col gap-16">
         <section class="card">
             <div class="card__head"><div><h2>Tarif Lembur Anda</h2>
-                <div class="sub"><?= $policy['fixed_rates_enabled'] ? 'Nominal tetap per jam sesuai tarif yang diatur HR.' : 'Skema lama berbasis gaji pokok ÷ ' . number_id($policy['divisor']) . '.' ?></div></div></div>
+                <div class="sub"><?= $policy['fixed_rates_enabled'] ? 'Nominal tetap per jam sesuai tarif yang diatur HR.' : 'Skema standar pemerintah berbasis gaji pokok ÷ ' . number_id($policy['divisor']) . '.' ?></div></div></div>
             <div class="card__body">
                 <div class="table-wrap" style="border:1px solid var(--line);border-radius:10px">
                     <table class="data">
@@ -227,8 +227,8 @@ $statusOrder = ['PENDING' => 1, 'MANAGER_APPROVED' => 2, 'APPROVED' => 3];
                             <div><span class="k">Jam ke-<?= $rateHour ?></span><span class="v"><?= rupiah($policy['hourly_rates'][$rateHour]) ?> / jam</span></div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <div><span class="k">Jam pertama (skema lama)</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
-                        <div><span class="k">Jam berikutnya (skema lama)</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
+                        <div><span class="k">Jam pertama (skema pemerintah)</span><span class="v">×<?= number_id($policy['first'], 1) ?></span></div>
+                        <div><span class="k">Jam berikutnya (skema pemerintah)</span><span class="v">×<?= number_id($policy['next'], 1) ?></span></div>
                     <?php endif; ?>
                     <div><span class="k">Hari libur</span><span class="v">×<?= number_id($policy['holiday'], 1) ?></span></div>
                     <div><span class="k">Maks / hari</span><span class="v"><?= number_id($policy['max_hours']) ?> jam</span></div>

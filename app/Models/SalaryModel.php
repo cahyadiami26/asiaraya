@@ -137,6 +137,7 @@ final class SalaryModel
     {
         $sql = "SELECT sc.*,
                        (SELECT COUNT(*) FROM employee_components ec WHERE ec.component_id = sc.id AND ec.is_active = 1) AS assign_count,
+                       (SELECT COUNT(*) FROM employee_components ec WHERE ec.component_id = sc.id) AS assignment_total_count,
                        (SELECT COALESCE(SUM(ec.amount_override), 0) FROM employee_components ec WHERE ec.component_id = sc.id AND ec.is_active = 1) AS override_total
                 FROM salary_components sc";
         if ($activeOnly) {
@@ -182,9 +183,22 @@ final class SalaryModel
         ];
     }
 
-    public function deleteComponent(int $id): void
+    /** Hapus jenis komponen dan semua penugasannya; rincian payroll tersimpan sebagai snapshot terpisah. */
+    public function deleteComponent(int $id): array
     {
-        Database::delete('salary_components', 'id = ?', [$id]);
+        return Database::transaction(static function () use ($id): array {
+            if (!Database::one('SELECT id FROM salary_components WHERE id = ?', [$id])) {
+                return ['deleted' => false, 'assignments' => 0];
+            }
+
+            $assignments = Database::delete('employee_components', 'component_id = ?', [$id]);
+            $deleted = Database::delete('salary_components', 'id = ?', [$id]);
+            if ($deleted !== 1) {
+                throw new \RuntimeException('Komponen gaji gagal dihapus.');
+            }
+
+            return ['deleted' => true, 'assignments' => $assignments];
+        });
     }
 
     public function maxSortOrder(): int
