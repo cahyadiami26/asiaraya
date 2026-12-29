@@ -135,6 +135,7 @@ final class PayrollController extends Controller
             'statuses'  => PayrollModel::STATUSES,
             'isHr'      => Auth::hasRole('HR'),
             'isFin'     => Auth::hasRole('FIN'),
+            'canFinalizeFinance' => Auth::canFinalizePayroll(),
         ] + $this->withInput());
     }
 
@@ -164,19 +165,23 @@ final class PayrollController extends Controller
 
     public function approve(string $id): void
     {
-        $this->requireRole('FIN');
+        if (!Auth::canFinalizePayroll()) {
+            $this->abort(403, 'Anda tidak memiliki izin untuk finalisasi payroll Finance.');
+        }
         $result = $this->payroll->approveFinance((int) $id);
         if ($result['error'] !== null) {
             flash('error', $result['error']);
             back('/payroll/' . (int) $id);
         }
-        flash('success', 'Payroll disetujui Finance. Tandai pembayaran setelah transfer dilakukan.');
+        flash('success', 'Payroll disetujui. Tandai pembayaran setelah transfer dilakukan.');
         redirect('/payroll/' . (int) $id);
     }
 
     public function pay(string $id): void
     {
-        $this->requireRole('FIN');
+        if (!Auth::canFinalizePayroll()) {
+            $this->abort(403, 'Anda tidak memiliki izin untuk finalisasi payroll Finance.');
+        }
         $result = $this->payroll->markPaid((int) $id);
         if ($result['error'] !== null) {
             flash('error', $result['error']);

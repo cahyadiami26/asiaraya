@@ -288,9 +288,16 @@ $pphMethods = [
                         <input type="hidden" name="auto_cutoff" value="0">
                         <label class="checkbox"><input type="checkbox" name="auto_cutoff" value="1" <?= $payroll['auto_cutoff'] ? 'checked' : '' ?>> <span>Jalankan cutoff otomatis saat periode payroll dibuka</span></label>
                     </div>
+                    <div class="field full">
+                        <div class="small" style="font-weight:700;margin-bottom:6px">Delegasi Finalisasi Finance</div>
+                        <input type="hidden" name="finance_finalizer_roles_submitted" value="1">
+                        <label class="checkbox"><input type="checkbox" name="finance_finalizer_roles[]" value="HR" <?= in_array('HR', $payroll['finance_finalizer_roles'] ?? [], true) ? 'checked' : '' ?>> <span>HR Administrator dapat menyetujui payroll dan menandai pembayaran</span></label>
+                        <label class="checkbox" style="margin-top:8px"><input type="checkbox" name="finance_finalizer_roles[]" value="ADMIN" <?= in_array('ADMIN', $payroll['finance_finalizer_roles'] ?? [], true) ? 'checked' : '' ?>> <span>Administrator (ADMIN) dapat melakukan finalisasi</span></label>
+                        <span class="hint">Finance tetap memiliki akses. Jika HR/ADMIN menyetujui payroll, penandatangan slip tetap “Finance Division”; pengguna yang menjalankan aksi dicatat terpisah.</span>
+                    </div>
                 </div>
                 <div class="form-actions" style="margin-top:14px">
-                    <button class="btn btn-primary" type="submit"><?= icon('check') ?> Simpan Siklus</button>
+                    <button class="btn btn-primary" type="submit"><?= icon('check') ?> Simpan Pengaturan Payroll</button>
                 </div>
             </form>
         </section>

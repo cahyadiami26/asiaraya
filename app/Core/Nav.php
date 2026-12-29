@@ -100,7 +100,7 @@ final class Nav
                 'items' => [
                     ['route' => 'payroll.index', 'label' => 'Payroll', 'icon' => 'wallet', 'roles' => ['HR', 'FIN']],
                     // Antrean persetujuan Finance: periode yang sudah dikirim HR.
-                    ['route' => 'payroll.index', 'key' => 'payroll.approvals', 'label' => 'Persetujuan Payroll', 'icon' => 'check', 'roles' => ['FIN'], 'query' => ['status' => 'SENT_TO_FINANCE'], 'badge_key' => 'payroll'],
+                    ['route' => 'payroll.index', 'key' => 'payroll.approvals', 'label' => 'Persetujuan Payroll', 'icon' => 'check', 'roles' => ['HR', 'FIN'], 'query' => ['status' => 'SENT_TO_FINANCE'], 'badge_key' => 'payroll'],
                     ['route' => 'components.index', 'label' => 'Komponen Gaji', 'icon' => 'layers', 'roles' => ['HR']],
                     ['route' => 'claims.index', 'label' => 'Klaim & Reimbursement', 'icon' => 'wallet', 'roles' => ['HR', 'FIN'], 'badge_key' => 'claims'],
                     ['route' => 'reports.index', 'label' => 'Laporan', 'icon' => 'receipt', 'roles' => ['HR', 'FIN']],
@@ -536,6 +536,9 @@ final class Nav
             $items = [];
             foreach ($group['items'] as $item) {
                 if (!self::itemVisibleForRole($item, $role)) {
+                    continue;
+                }
+                if (self::itemKey($item) === 'payroll.approvals' && !Auth::canFinalizePayroll($role)) {
                     continue;
                 }
                 // Menu persetujuan tim hanya untuk atasan yang benar-benar punya bawahan;

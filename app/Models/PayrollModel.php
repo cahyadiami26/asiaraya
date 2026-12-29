@@ -688,6 +688,10 @@ final class PayrollModel
     /** @return array{error:?string} */
     public function approveFinance(int $id): array
     {
+        if (!\App\Core\Auth::canFinalizePayroll()) {
+            return ['error' => 'Anda tidak memiliki izin untuk finalisasi payroll Finance.'];
+        }
+
         $period = $this->find($id);
         if (!$period) {
             return ['error' => 'Periode payroll tidak ditemukan.'];
@@ -698,23 +702,33 @@ final class PayrollModel
 
         $user = \App\Core\Auth::user() ?? [];
         $now = date('Y-m-d H:i:s');
+        $financeSignerName = \App\Core\Auth::role() === 'FIN'
+            ? (string) ($user['full_name'] ?? '')
+            : 'Finance Division';
 
         Database::update('payroll_periods', [
             'status'              => 'FINANCE_APPROVED',
             'finance_approved_by' => \App\Core\Auth::id(),
             'finance_approved_at' => $now,
-            'fin_signature_name'  => (string) ($user['full_name'] ?? ''),
+            'fin_signature_name'  => $financeSignerName,
             'fin_signature_at'    => $now,
             'updated_at'          => $now,
         ], 'id = ?', [$id]);
 
-        Audit::log('payroll.finance-approve', 'payroll_period', $id);
+        Audit::log('payroll.finance-approve', 'payroll_period', $id, [
+            'executor_role' => \App\Core\Auth::role(),
+            'finance_signatory' => $financeSignerName,
+        ]);
         return ['error' => null];
     }
 
     /** @return array{error:?string,paid:int} */
     public function markPaid(int $id): array
     {
+        if (!\App\Core\Auth::canFinalizePayroll()) {
+            return ['error' => 'Anda tidak memiliki izin untuk finalisasi payroll Finance.', 'paid' => 0];
+        }
+
         $period = $this->find($id);
         if (!$period) {
             return ['error' => 'Periode payroll tidak ditemukan.', 'paid' => 0];

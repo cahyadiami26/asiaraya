@@ -64,7 +64,7 @@ abstract class Controller
                     0
                 );
             }
-            if (Auth::hasRole('FIN')) {
+            if (Auth::canFinalizePayroll()) {
                 // Antrean persetujuan payroll (menu "Persetujuan Payroll").
                 $badges['payroll'] = \App\Core\Database::tableExists('payroll_periods')
                     ? (int) \App\Core\Database::value("SELECT COUNT(*) FROM payroll_periods WHERE status = 'SENT_TO_FINANCE'", [], 0)

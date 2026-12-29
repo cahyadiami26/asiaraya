@@ -190,8 +190,8 @@ $router->get('/payroll/{id}', [PayrollController::class, 'show'], ['roles' => ['
 $router->get('/payroll/{id}/export', [PayrollController::class, 'export'], ['roles' => ['HR', 'FIN'], 'name' => 'payroll.export']);
 $router->post('/payroll/{id}/calculate', [PayrollController::class, 'calculate'], ['roles' => ['HR'], 'name' => 'payroll.calculate']);
 $router->post('/payroll/{id}/submit', [PayrollController::class, 'submit'], ['roles' => ['HR'], 'name' => 'payroll.submit']);
-$router->post('/payroll/{id}/approve', [PayrollController::class, 'approve'], ['roles' => ['FIN'], 'name' => 'payroll.approve']);
-$router->post('/payroll/{id}/pay', [PayrollController::class, 'pay'], ['roles' => ['FIN'], 'name' => 'payroll.pay']);
+$router->post('/payroll/{id}/approve', [PayrollController::class, 'approve'], ['roles' => ['HR', 'FIN'], 'name' => 'payroll.approve']);
+$router->post('/payroll/{id}/pay', [PayrollController::class, 'pay'], ['roles' => ['HR', 'FIN'], 'name' => 'payroll.pay']);
 $router->post('/payroll/{id}/reopen', [PayrollController::class, 'reopen'], ['roles' => ['HR'], 'name' => 'payroll.reopen']);
 $router->post('/payroll/{id}/delete', [PayrollController::class, 'destroy'], ['roles' => ['HR'], 'name' => 'payroll.delete']);
 

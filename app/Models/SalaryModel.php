@@ -33,10 +33,16 @@ final class SalaryModel
 
     public function settings(): array
     {
+        $financeFinalizerRoles = array_values(array_unique(array_filter(
+            Settings::json('payroll_finance_finalizer_roles'),
+            static fn ($role): bool => in_array($role, ['HR', 'ADMIN'], true)
+        )));
+
         return [
             'cutoff_day'   => (int) (Settings::get('payroll_cutoff_day') ?: 25),
             'pay_day'      => (int) (Settings::get('payroll_pay_day') ?: 28),
             'auto_cutoff'  => Settings::bool('payroll_auto_cutoff', true),
+            'finance_finalizer_roles' => $financeFinalizerRoles,
             'pph_enabled'  => Settings::bool('payroll_pph_enabled', true),
             'pph_method'   => strtoupper((string) (Settings::get('payroll_pph_method') ?: 'TER')),
             'pph_rate'     => (float) (Settings::get('payroll_pph_rate') ?: 5),
@@ -764,6 +770,21 @@ final class SalaryModel
     public function savePayrollSettings(array $input): array
     {
         $errors = [];
+        $rawFinalizerRoles = $input['finance_finalizer_roles'] ?? [];
+        $financeFinalizerRoles = [];
+        if (!is_array($rawFinalizerRoles)) {
+            $errors['finance_finalizer_roles'] = 'Pilihan role finalisasi payroll tidak valid.';
+        } else {
+            foreach ($rawFinalizerRoles as $role) {
+                if (!in_array($role, ['HR', 'ADMIN'], true)) {
+                    $errors['finance_finalizer_roles'] = 'Role finalisasi payroll tidak dikenali.';
+                    continue;
+                }
+                if (!in_array($role, $financeFinalizerRoles, true)) {
+                    $financeFinalizerRoles[] = $role;
+                }
+            }
+        }
 
         $cutoff = (int) ($input['cutoff_day'] ?? 0);
         $payDay = (int) ($input['pay_day'] ?? 0);
@@ -818,6 +839,7 @@ final class SalaryModel
             'payroll_cutoff_day'       => $cutoff,
             'payroll_pay_day'          => $payDay,
             'payroll_auto_cutoff'      => (int) ($input['auto_cutoff'] ?? 0),
+            'payroll_finance_finalizer_roles' => $financeFinalizerRoles,
             'payroll_pph_enabled'      => (int) ($input['pph_enabled'] ?? 0),
             'payroll_pph_method'       => $method,
             'payroll_pph_rate'         => $this->trim($rate),

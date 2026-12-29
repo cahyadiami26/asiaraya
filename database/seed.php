@@ -631,6 +631,7 @@ return static function (): array {
         ['payroll_cutoff_day', '25', 'payroll'],
         ['payroll_pay_day', '28', 'payroll'],
         ['payroll_auto_cutoff', '1', 'payroll'],
+        ['payroll_finance_finalizer_roles', '[]', 'payroll'],
         ['payroll_pph_enabled', '1', 'payroll'],
         ['payroll_pph_method', 'TER', 'payroll'],
         ['payroll_pph_rate', '5', 'payroll'],

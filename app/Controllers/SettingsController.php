@@ -132,6 +132,9 @@ final class SettingsController extends Controller
             'cutoff_day'  => $_POST['cutoff_day'] ?? $current['cutoff_day'],
             'pay_day'     => $_POST['pay_day'] ?? $current['pay_day'],
             'auto_cutoff' => $_POST['auto_cutoff'] ?? $current['auto_cutoff'],
+            'finance_finalizer_roles' => isset($_POST['finance_finalizer_roles_submitted'])
+                ? ($_POST['finance_finalizer_roles'] ?? [])
+                : $current['finance_finalizer_roles'],
             // pph
             'pph_enabled' => $_POST['pph_enabled'] ?? $current['pph_enabled'],
             'pph_method'  => $_POST['pph_method'] ?? $current['pph_method'],
@@ -161,6 +164,7 @@ final class SettingsController extends Controller
         Audit::log('settings.payroll', 'settings', null, [
             'pph_method' => $policy['pph_method'],
             'bpjs_kes'   => $policy['kes_employee'],
+            'finance_finalizer_roles' => $policy['finance_finalizer_roles'],
         ]);
 
         $tab = (string) ($_POST['_tab'] ?? 'payroll');

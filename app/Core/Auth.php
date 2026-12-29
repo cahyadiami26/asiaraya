@@ -133,6 +133,23 @@ final class Auth
         return self::roleMatches(self::role(), $roles);
     }
 
+    /**
+     * Finance remains authorized to finalize payroll. HR and ADMIN are delegated
+     * this permission individually through the payroll settings.
+     */
+    public static function canFinalizePayroll(?string $role = null): bool
+    {
+        $role ??= self::role();
+        if ($role === 'FIN') {
+            return true;
+        }
+        if (!in_array($role, ['HR', 'ADMIN'], true)) {
+            return false;
+        }
+
+        return in_array($role, Settings::json('payroll_finance_finalizer_roles'), true);
+    }
+
     /** Does a role satisfy a route/menu role list? ADMIN inherits HR access. */
     public static function roleMatches(?string $role, string|array $roles): bool
     {
