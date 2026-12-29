@@ -624,6 +624,38 @@ final class Nav
             }
         }
 
+        // is_path() also marks a parent route active on its descendants. When
+        // both a parent and a sub-route match, keep only the most specific item
+        // highlighted (for example, /employees/contracts over /employees).
+        $activePaths = [];
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                if (!empty($item['active']) && !empty($item['path'])) {
+                    $path = rtrim((string) $item['path'], '/');
+                    $activePaths[$path === '' ? '/' : $path] = true;
+                }
+            }
+        }
+        if ($activePaths) {
+            $activePathList = array_keys($activePaths);
+            foreach ($groups as $gi => $group) {
+                foreach ($group['items'] as $ii => $item) {
+                    if (empty($item['active']) || empty($item['path'])) {
+                        continue;
+                    }
+                    $path = rtrim((string) $item['path'], '/');
+                    $path = $path === '' ? '/' : $path;
+                    $prefix = $path === '/' ? '/' : $path . '/';
+                    foreach ($activePathList as $other) {
+                        if ($other !== $path && str_starts_with($other, $prefix)) {
+                            $groups[$gi]['items'][$ii]['active'] = false;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         return $groups;
     }
 }
