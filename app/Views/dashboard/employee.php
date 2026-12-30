@@ -1,8 +1,10 @@
 <?php
 /**
  * Employee self-service dashboard.
- * @var array $user, $attendance, $requests, $payroll, $schedule
+ * @var array $user, $attendance, $requests, $payroll, $schedule, $announcements
  */
+use App\Models\AnnouncementModel;
+
 $today = $attendance['today'];
 $sched = $attendance['schedule'];
 $summary = $attendance['summary'];
@@ -23,9 +25,6 @@ $operational = $sched['operational_type'] ?? 'NORMAL';
             <span class="dot" style="background:var(--line-strong)"></span>
             <span><?= e($user['position_name'] ?? '-') ?> · <?= e($user['department_name'] ?? '-') ?></span>
         </div>
-    </div>
-    <div class="page-head__actions">
-        <a class="btn btn-primary" href="<?= url('me/attendance') ?>"><?= icon('camera') ?> Presensi Sekarang</a>
     </div>
 </div>
 
@@ -100,6 +99,35 @@ $operational = $sched['operational_type'] ?? 'NORMAL';
         </div>
     </div>
 </div>
+
+<section class="dash-quick-actions" aria-label="Akses cepat">
+    <div class="dash-quick-actions__head">
+        <h2>Akses Cepat</h2>
+        <span class="small muted">Pintasan ke layanan karyawan</span>
+    </div>
+    <div class="dash-quick-actions__grid">
+        <a class="dash-quick-action dash-quick-action--teal" href="<?= url('me/attendance') ?>">
+            <span class="dash-quick-action__icon"><?= icon('camera') ?></span>
+            <span class="dash-quick-action__body"><b>Presensi Sekarang</b><small>Catat waktu masuk atau pulang</small></span>
+            <span class="dash-quick-action__arrow"><?= icon('arrow-right') ?></span>
+        </a>
+        <a class="dash-quick-action dash-quick-action--indigo" href="<?= url('me/overtime') ?>">
+            <span class="dash-quick-action__icon"><?= icon('clock') ?></span>
+            <span class="dash-quick-action__body"><b>Ajukan Lembur</b><small>Kirim dan pantau pengajuan lembur</small></span>
+            <span class="dash-quick-action__arrow"><?= icon('arrow-right') ?></span>
+        </a>
+        <a class="dash-quick-action dash-quick-action--amber" href="<?= url('me/leave') ?>">
+            <span class="dash-quick-action__icon"><?= icon('file') ?></span>
+            <span class="dash-quick-action__body"><b>Ajukan Cuti</b><small>Lihat saldo dan ajukan cuti</small></span>
+            <span class="dash-quick-action__arrow"><?= icon('arrow-right') ?></span>
+        </a>
+        <a class="dash-quick-action dash-quick-action--slate" href="<?= url('me/schedule') ?>">
+            <span class="dash-quick-action__icon"><?= icon('refresh') ?></span>
+            <span class="dash-quick-action__body"><b>Ajukan Perubahan Jadwal</b><small>Ajukan penyesuaian jadwal atau shift</small></span>
+            <span class="dash-quick-action__arrow"><?= icon('arrow-right') ?></span>
+        </a>
+    </div>
+</section>
 
 <div style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px" class="dash-grid">
     <section class="card">
@@ -251,6 +279,47 @@ $operational = $sched['operational_type'] ?? 'NORMAL';
                 </div>
             </div>
         </section>
+
+        <section class="card">
+            <div class="card__head" style="padding:14px 16px">
+                <div>
+                    <h2>Pengumuman Terbaru</h2>
+                    <div class="sub">Informasi terbaru untuk Anda</div>
+                </div>
+                <a href="<?= url('announcements') ?>" class="small" style="font-weight:650">Semua →</a>
+            </div>
+            <div class="dash-announcement-list">
+                <?php foreach ($announcements as $announcement): ?>
+                    <?php
+                    $category = (string) ($announcement['category'] ?? 'INFO');
+                    $tone = AnnouncementModel::CATEGORY_TONES[$category] ?? 'slate';
+                    $announcementIcon = AnnouncementModel::CATEGORY_ICONS[$category] ?? 'info';
+                    $excerpt = preg_replace('/\\s+/', ' ', (string) ($announcement['body'] ?? '')) ?? '';
+                    $isUnread = empty($announcement['my_read_at']);
+                    ?>
+                    <a class="dash-announcement<?= $isUnread ? ' is-unread' : '' ?>" href="<?= url('announcements/' . (int) $announcement['id']) ?>">
+                        <span class="dash-announcement__icon badge-<?= e($tone) ?>"><?= icon($announcementIcon) ?></span>
+                        <span class="dash-announcement__body">
+                            <span class="dash-announcement__meta">
+                                <span class="chip chip-<?= e($tone) ?>"><?= e(AnnouncementModel::CATEGORIES[$category] ?? $category) ?></span>
+                                <?php if ((int) ($announcement['is_pinned'] ?? 0) === 1): ?><span class="chip chip-rose">Penting</span><?php endif; ?>
+                                <?php if ($isUnread): ?><span class="chip chip-dot">Baru</span><?php endif; ?>
+                            </span>
+                            <strong><?= e($announcement['title']) ?></strong>
+                            <?php if (trim($excerpt) !== ''): ?><span class="dash-announcement__excerpt"><?= e(str_limit($excerpt, 100)) ?></span><?php endif; ?>
+                            <span class="dash-announcement__date"><?= tanggal($announcement['publish_at'] ?? $announcement['created_at'], 'd M Y') ?></span>
+                        </span>
+                        <span class="dash-announcement__arrow"><?= icon('arrow-right') ?></span>
+                    </a>
+                <?php endforeach; ?>
+                <?php if (!$announcements): ?>
+                    <div class="empty-state" style="padding:20px 16px">
+                        <div class="empty-icon"><?= icon('megaphone') ?></div>
+                        <p>Belum ada pengumuman terbaru.</p>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </section>
     </div>
 </div>
 
@@ -259,5 +328,36 @@ $operational = $sched['operational_type'] ?? 'NORMAL';
 .week-table tr.is-today td:first-child{box-shadow:inset 3px 0 0 var(--teal-600,#0d9488)}
 .week-table tr.is-today td:first-child b{font-weight:700}
 .week-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.dash-quick-actions{margin-top:16px}
+.dash-quick-actions__head{display:flex;align-items:baseline;gap:9px;margin-bottom:9px}
+.dash-quick-actions__head h2{margin:0;font-size:15px}
+.dash-quick-actions__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dash-quick-action{display:flex;align-items:center;gap:10px;min-width:0;min-height:64px;padding:10px 11px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.dash-quick-action:hover{border-color:var(--teal-300,#7dd3c7);box-shadow:0 5px 14px rgba(15,23,42,.07);transform:translateY(-1px);text-decoration:none}
+.dash-quick-action__icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:var(--teal-50,#e7fbf7);color:var(--teal-700,#0f766e)}
+.dash-quick-action__icon .ico{width:18px;height:18px}
+.dash-quick-action__body{display:block;flex:1;min-width:0}
+.dash-quick-action__body b{display:block;font-size:11.8px;line-height:1.35}
+.dash-quick-action__body small{display:block;margin-top:3px;color:var(--muted);font-size:10px;line-height:1.35}
+.dash-quick-action__arrow{flex:none;color:var(--muted-2)}
+.dash-quick-action__arrow .ico{width:14px;height:14px}
+.dash-quick-action--indigo .dash-quick-action__icon{background:var(--indigo-50,#eef0ff);color:var(--indigo-600,#4f46e5)}
+.dash-quick-action--amber .dash-quick-action__icon{background:var(--amber-50,#fff7e6);color:var(--amber-600,#b45309)}
+.dash-quick-action--slate .dash-quick-action__icon{background:var(--slate-50,#f1f5f9);color:#475569}
+.dash-announcement-list{display:flex;flex-direction:column}
+.dash-announcement{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.dash-announcement:first-child{border-top:0}
+.dash-announcement:hover{background:#fbfdff;text-decoration:none}
+.dash-announcement__icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px}
+.dash-announcement__icon .ico{width:16px;height:16px}
+.dash-announcement__body{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}
+.dash-announcement__meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.dash-announcement__body strong{font-size:12.3px;line-height:1.35}
+.dash-announcement__excerpt{display:-webkit-box;overflow:hidden;color:var(--muted);font-size:10.8px;line-height:1.45;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.dash-announcement__date{color:var(--muted-2);font-size:10px}
+.dash-announcement__arrow{flex:none;margin-top:8px;color:var(--muted-2)}
+.dash-announcement__arrow .ico{width:14px;height:14px}
 @media (max-width:1180px){.dash-grid{grid-template-columns:1fr !important}}
+@media (max-width:760px){.dash-quick-actions__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.dash-quick-actions__grid{grid-template-columns:1fr}.dash-quick-actions__head{align-items:flex-start;flex-direction:column;gap:3px}}
 </style>
