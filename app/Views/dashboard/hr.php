@@ -21,6 +21,7 @@ $totalApproval = (int) $approvals['total'];
         </div>
     </div>
     <div class="page-head__actions">
+        <a class="btn btn-primary" href="<?= url('me/attendance') ?>"><?= icon('camera') ?> Presensi Saya</a>
         <span class="live-pill"><span class="dot"></span> Sistem Aktif</span>
     </div>
 </div>

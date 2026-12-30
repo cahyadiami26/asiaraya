@@ -4,15 +4,17 @@
  * @var array $company
  * @var array $stats
  * @var bool $googleReady
- * @var array $demoAccounts
  */
 $oldIdentifier = $_SESSION['_old_identifier'] ?? '';
 unset($_SESSION['_old_identifier']);
-$activeUnitLabel = setting('company_city', 'Jakarta');
+$activeUnitLabel = setting('company_city', 'Bandar Lampung');
+$companyLogoUrl = company_logo_url();
 ?>
 <header class="auth-top">
     <div class="auth-brand">
-        <div class="brand-mark"><?= icon('layers') ?></div>
+        <div class="brand-mark">
+            <?php if ($companyLogoUrl !== ''): ?><img src="<?= e($companyLogoUrl) ?>" alt="Logo perusahaan"><?php else: ?><?= icon('building') ?><?php endif; ?>
+        </div>
         <div class="brand-text">
             <b><?= e($company['name']) ?></b>
             <span>Enterprise HRIS Gateway</span>
@@ -38,12 +40,7 @@ $activeUnitLabel = setting('company_city', 'Jakarta');
             <img src="<?= asset('img/office-hero.jpg') ?>" alt="Pusat operasional digital Asia Raya">
             <div class="auth-visual__overlay">
                 <span class="kicker">Pusat Operasional Digital</span>
-                <b>Menara Asia Raya, Mega Kuningan Jakarta</b>
-            </div>
-            <div class="auth-visual__card">
-                <div class="t">Login HRIS</div>
-                <div class="v">Employee ID · 100642</div>
-                <div class="bar"><i></i></div>
+                <b>Bandar Lampung, Indonesia</b>
             </div>
         </div>
 
@@ -105,8 +102,8 @@ $activeUnitLabel = setting('company_city', 'Jakarta');
                 </svg>
             </span>
             <span class="google-btn__text">
-                <b>Masuk dengan Google Workspace</b>
-                <span>Gunakan alamat surel resmi <?= e(explode('@', $company['email'])[1] ?? 'asiaraya.co.id') ?></span>
+                <b>Masuk dengan Google</b>
+                <span>Gunakan email Google yang terdaftar di data karyawan</span>
             </span>
             <?= icon('arrow-right') ?>
         </a>
@@ -119,14 +116,14 @@ $activeUnitLabel = setting('company_city', 'Jakarta');
             <div class="auth-field">
                 <div class="auth-label-row">
                     <label class="small" for="identifier" style="font-weight:650;color:var(--ink-2)">
-                        NIK / Username / Email Perusahaan <span style="color:var(--rose-500)">*</span>
+                        NIK / Username / Email <span style="color:var(--rose-500)">*</span>
                     </label>
                     <span>Format: ARG-XXXX-XXXX</span>
                 </div>
                 <div class="input-group" style="margin-top:5px">
                     <?= icon('user') ?>
                     <input class="input" type="text" id="identifier" name="identifier" required autocomplete="username"
-                           value="<?= e($oldIdentifier) ?>" placeholder="Contoh: ARG-JKT-0421 atau email@asiaraya.co.id"
+                           value="<?= e($oldIdentifier) ?>" placeholder="Contoh: ARG-JKT-0421 atau email@domain.com"
                            style="padding-left:38px">
                 </div>
                 <div class="hint" style="margin-top:4px;font-size:10.8px;color:var(--muted)">
@@ -180,32 +177,6 @@ $activeUnitLabel = setting('company_city', 'Jakarta');
             <div>Kendala akses atau akun terkunci? Hubungi Divisi IT Support &amp; HR Helpdesk via
                 <b>ext. 1042</b> atau surel <b><?= e(setting('support_email', 'helpdesk@asiaraya.co.id')) ?></b>.</div>
         </div>
-
-        <?php if ($demoAccounts): ?>
-            <details class="demo-box">
-                <summary>Akun demo untuk pengujian (klik untuk melihat)</summary>
-                <div class="demo-box__body">
-                    <?php foreach ($demoAccounts as $acc): ?>
-                        <button type="button" class="demo-cred"
-                                data-cred-user="<?= e($acc['email']) ?>">
-                            <span class="demo-cred__role"><?= e(role_label($acc['role'])) ?></span>
-                            <span class="demo-cred__mail mono"><?= e($acc['email']) ?></span>
-                            <span class="demo-cred__pass">Password123!</span>
-                        </button>
-                    <?php endforeach; ?>
-                    <p class="hint" style="margin-top:6px">Klik salah satu akun untuk mengisi formulir otomatis. Hapus data demo sebelum produksi.</p>
-                </div>
-            </details>
-            <script>
-            document.querySelectorAll('[data-cred-user]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    document.getElementById('identifier').value = btn.getAttribute('data-cred-user');
-                    document.getElementById('password').value = 'Password123!';
-                    document.getElementById('password').focus();
-                });
-            });
-            </script>
-        <?php endif; ?>
 
         <div class="auth-footer">
             <span class="server"><span class="dot"></span> Server: Production Cluster <?= e($activeUnitLabel) ?></span>

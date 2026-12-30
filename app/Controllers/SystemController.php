@@ -12,8 +12,8 @@ use App\Core\Validator;
 use App\Models\SystemModel;
 
 /**
- * Reset sistem (HR) — membersihkan seluruh data ujicoba dan menyisakan akun
- * administrator yang sedang login.
+ * Reset sistem (HR Administrator/Administrator) — membersihkan seluruh data
+ * ujicoba dan menyisakan akun yang sedang login.
  */
 final class SystemController extends Controller
 {
@@ -28,13 +28,14 @@ final class SystemController extends Controller
     {
         $this->requireRole('HR');
         $admin = (array) $this->employee();
+        $overview = $this->system->overview();
 
         $this->view('system/reset', [
             'title'     => 'Reset Sistem',
             'pageTitle' => 'Reset Sistem',
             'admin'     => $admin,
-            'overview'  => $this->system->overview(),
-            'uploadHuman' => $this->system->formatBytes((int) $this->system->overview()['upload_bytes']),
+            'overview'  => $overview,
+            'uploadHuman' => $this->system->formatBytes((int) $overview['upload_bytes']),
             'labels'    => SystemModel::LABELS,
             'lastReset' => [
                 'at' => (string) (\App\Core\Settings::get('last_reset_at') ?: ''),
@@ -61,13 +62,20 @@ final class SystemController extends Controller
             );
         }, '/system/reset');
 
+        $scope = strtolower(trim((string) ($_POST['reset_scope'] ?? 'groups')));
+        if (!in_array($scope, ['groups', 'payroll_only'], true)) {
+            flash('error', 'Pilih jenis reset yang valid.');
+            back('/system/reset');
+        }
+        $payrollOnly = $scope === 'payroll_only';
         $options = [
-            'data'      => !empty($_POST['data']),
-            'master'    => !empty($_POST['master']),
-            'employees' => !empty($_POST['employees']),
-            'uploads'   => !empty($_POST['uploads']),
+            'payroll_only' => $payrollOnly,
+            'data'         => !$payrollOnly && !empty($_POST['data']),
+            'master'       => !$payrollOnly && !empty($_POST['master']),
+            'employees'    => !$payrollOnly && !empty($_POST['employees']),
+            'uploads'      => !$payrollOnly && !empty($_POST['uploads']),
         ];
-        if (!in_array(true, $options, true)) {
+        if (!$payrollOnly && !in_array(true, $options, true)) {
             flash('error', 'Pilih minimal satu kelompok data yang akan dihapus.');
             back('/system/reset');
         }
@@ -82,13 +90,17 @@ final class SystemController extends Controller
 
         $result = $this->system->reset($options, $adminRow);
 
-        // Setelah data dihapus, pastikan sesi tetap menunjuk akun yang masih ada.
-        Database::update('employees', [
-            'role'               => 'HR',
-            'flag'               => 'ACTIVE',
-            'employment_status'  => (string) ($adminRow['employment_status'] ?: 'PKWTT'),
-            'updated_at'         => date('Y-m-d H:i:s'),
-        ], 'id = ?', [$adminId]);
+        // Reset penuh dapat mengubah profil admin bila akun lain ikut dihapus;
+        // mode payroll-only tidak menyentuh data karyawan sama sekali.
+        if (!$payrollOnly) {
+            Database::update('employees', [
+                // Reset tidak boleh mengubah role Administrator menjadi HR.
+                'role'               => (string) ($adminRow['role'] ?? 'HR'),
+                'flag'               => 'ACTIVE',
+                'employment_status'  => (string) ($adminRow['employment_status'] ?: 'PKWTT'),
+                'updated_at'         => date('Y-m-d H:i:s'),
+            ], 'id = ?', [$adminId]);
+        }
 
         Session::set('auth_id', $adminId);
 

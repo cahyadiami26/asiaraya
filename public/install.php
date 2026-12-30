@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($seed) {
                 require $root . '/app/bootstrap.php';
-                $seedLog = \App\Core\Schema::seed(true);
+                $seedLog = \App\Core\Schema::seed();
                 $logs = array_merge($logs, $seedLog);
             }
 
@@ -188,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="hint">Kosongkan bila aplikasi dipasang pada root domain. Isi bila berada di sub-folder.</div>
                 </div>
             </div>
-            <label class="check"><input type="checkbox" name="seed" checked> Muat data contoh (organisasi, karyawan, presensi, payroll)</label>
+            <label class="check"><input type="checkbox" name="seed" checked> Muat data contoh (dilewati bila database sudah memiliki karyawan)</label>
             <label class="check"><input type="checkbox" name="demo_mode"> Aktifkan mode demo</label>
             <button type="submit">Jalankan Instalasi</button>
         </form>

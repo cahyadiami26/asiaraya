@@ -8,6 +8,8 @@ $op = (int) $overview['operational'];
 $master = (int) $overview['master'];
 $otherEmployees = (int) $overview['employees_other'];
 $uploadCount = (int) $overview['uploads'];
+$resetScope = (string) ($old['reset_scope'] ?? 'groups');
+$isPayrollOnly = $resetScope === 'payroll_only';
 $selected = static fn (string $key, bool $default = true): string =>
     array_key_exists($key, $old) ? (!empty($old[$key]) ? 'checked' : '') : ($default ? 'checked' : '');
 ?>
@@ -52,6 +54,11 @@ $selected = static fn (string $key, bool $default = true): string =>
         <span class="s">baris pada <?= number_id($overview['operational_tables']) ?> tabel</span>
     </div>
     <div class="mini-stat">
+        <span class="k">Data Payroll</span>
+        <span class="v" style="color:var(--teal-700)"><?= number_id($overview['payroll']) ?></span>
+        <span class="s">baris pada <?= number_id($overview['payroll_tables']) ?> tabel payroll</span>
+    </div>
+    <div class="mini-stat">
         <span class="k">Master Data</span>
         <span class="v" style="color:var(--indigo-600)"><?= number_id($master) ?></span>
         <span class="s">baris pada <?= number_id($overview['master_tables']) ?> tabel</span>
@@ -74,9 +81,30 @@ $selected = static fn (string $key, bool $default = true): string =>
             <div><h2>Jalankan Reset</h2>
                 <div class="sub">Pilih kelompok data yang akan dihapus. Tindakan ini tidak dapat dibatalkan.</div></div>
         </div>
-        <form method="post" action="<?= url('system/reset') ?>" data-confirm="Reset sistem sekarang? Seluruh data yang dipilih akan dihapus permanen.">
+        <form method="post" action="<?= url('system/reset') ?>" data-confirm="Reset sistem? Data sesuai mode yang dipilih akan dihapus permanen." data-system-reset-form>
             <?= csrf_field() ?>
             <div class="card__body flex-col gap-12">
+                <div class="field">
+                    <label>Jenis Reset</label>
+                    <div class="flex-col gap-8">
+                        <label class="reset-option">
+                            <input type="radio" name="reset_scope" value="groups" <?= $resetScope === 'groups' ? 'checked' : '' ?>>
+                            <div>
+                                <b>Reset kelompok data yang dipilih</b>
+                                <div class="small muted">Pilih satu atau beberapa kelompok di bawah ini, seperti sebelumnya.</div>
+                            </div>
+                        </label>
+                        <label class="reset-option">
+                            <input type="radio" name="reset_scope" value="payroll_only" <?= $isPayrollOnly ? 'checked' : '' ?>>
+                            <div>
+                                <b>Hanya data payroll karyawan <span class="muted small">(<?= number_id($overview['payroll']) ?> baris)</span></b>
+                                <div class="small muted">Hapus periode payroll, slip gaji, rincian slip, dan bukti potong pajak saja. Data karyawan, presensi, komponen gaji, penugasan tunjangan/potongan, pengaturan, serta master lainnya tetap utuh.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex-col gap-12" data-reset-group-options <?= $isPayrollOnly ? 'hidden style="display:none"' : '' ?>>
                 <label class="reset-option">
                     <input type="checkbox" name="data" value="1" <?= $selected('data') ?>>
                     <div>
@@ -108,6 +136,7 @@ $selected = static fn (string $key, bool $default = true): string =>
                         <div class="small muted">Foto karyawan, bukti klaim, sertifikat pelatihan, CV pelamar, dan lampiran pengumuman di <span class="mono">storage/uploads</span>.</div>
                     </div>
                 </label>
+                </div>
 
                 <div class="alert alert-warning" style="margin:4px 0 0">
                     <?= icon('alert') ?>
@@ -175,3 +204,24 @@ $selected = static fn (string $key, bool $default = true): string =>
         </section>
     </div>
 </div>
+
+<script>
+(function () {
+    var form = document.querySelector('[data-system-reset-form]');
+    if (!form) return;
+    var groups = form.querySelector('[data-reset-group-options]');
+    var radios = form.querySelectorAll('input[name="reset_scope"]');
+    if (!groups) return;
+    function syncResetScope() {
+        var selected = form.querySelector('input[name="reset_scope"]:checked');
+        var showGroups = !selected || selected.value !== 'payroll_only';
+        groups.hidden = !showGroups;
+        groups.style.display = showGroups ? '' : 'none';
+        groups.querySelectorAll('input[type="checkbox"]').forEach(function (input) {
+            input.disabled = !showGroups;
+        });
+    }
+    radios.forEach(function (radio) { radio.addEventListener('change', syncResetScope); });
+    syncResetScope();
+})();
+</script>

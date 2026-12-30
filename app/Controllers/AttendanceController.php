@@ -253,7 +253,7 @@ final class AttendanceController extends Controller
      |===================================================================*/
     public function settings(): void
     {
-        $leaveTypes = Database::all('SELECT id, code, name FROM leave_types ORDER BY name');
+        $leaveTypes = Database::all('SELECT id, code, name FROM leave_types WHERE is_active = 1 AND quota_days > 0 ORDER BY name');
 
         $this->view('attendance/settings', [
             'title'      => 'Pengaturan Presensi',
@@ -304,6 +304,20 @@ final class AttendanceController extends Controller
             $tierMode = 'DAILY';
         }
 
+        $absentLeaveTypeId = max(0, (int) ($data['attendance_absent_leave_type_id'] ?? 0));
+        $absentLeaveDays = round(max(0, (float) ($data['attendance_absent_leave_days'] ?? 1)), 1);
+        if ($absentLeaveDays > 31) {
+            flash('error', 'Potongan saldo cuti per alpha tidak boleh lebih dari 31 hari.');
+            back('/attendance/settings');
+        }
+        if ($absentLeaveTypeId > 0 && (int) Database::value(
+            'SELECT COUNT(*) FROM leave_types WHERE id = ? AND is_active = 1 AND quota_days > 0',
+            [$absentLeaveTypeId]
+        ) === 0) {
+            flash('error', 'Pilih jenis cuti aktif yang memiliki saldo untuk potongan alpha.');
+            back('/attendance/settings');
+        }
+
         Settings::many([
             'attendance_work_start'             => substr((string) $data['attendance_work_start'], 0, 5),
             'attendance_work_end'               => substr((string) $data['attendance_work_end'], 0, 5),
@@ -324,8 +338,8 @@ final class AttendanceController extends Controller
             'attendance_late_tier_4_amount'     => (string) max(0, (float) ($data['attendance_late_tier_4_amount'] ?? 125000)),
             'attendance_absent_deduction_enabled' => isset($data['attendance_absent_deduction_enabled']) ? '1' : '0',
             'attendance_absent_deduct_salary'   => isset($data['attendance_absent_deduct_salary']) ? '1' : '0',
-            'attendance_absent_leave_type_id'   => (string) (int) ($data['attendance_absent_leave_type_id'] ?? 0),
-            'attendance_absent_leave_days'      => (string) max(0, (float) ($data['attendance_absent_leave_days'] ?? 1)),
+            'attendance_absent_leave_type_id'   => (string) $absentLeaveTypeId,
+            'attendance_absent_leave_days'      => (string) $absentLeaveDays,
             'attendance_photo_max_width'        => (string) $width,
             'attendance_photo_quality'          => (string) $quality,
         ], 'attendance');

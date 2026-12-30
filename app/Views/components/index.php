@@ -146,9 +146,9 @@ $isEdit = $editing !== null;
                             <td>
                                 <div class="flex" style="gap:2px">
                                     <a class="btn btn-sm btn-ghost" href="<?= url('components?edit=' . $component['id']) ?>" title="Ubah"><?= icon('edit') ?></a>
-                                    <?php if ((int) $component['assign_count'] === 0 && !in_array(strtoupper((string) $component['code']), SalaryModel::LOCKED_CODES, true)): ?>
+                                    <?php if (!in_array(strtoupper((string) $component['code']), SalaryModel::LOCKED_CODES, true)): ?>
                                         <form class="inline-form" method="post" action="<?= url('components/' . $component['id'] . '/delete') ?>"
-                                              data-confirm="Hapus komponen <?= e($component['name']) ?>?">
+                                              data-confirm="Hapus jenis <?= e($component['name']) ?>? <?= number_id((int) ($component['assignment_total_count'] ?? 0)) ?> penugasan karyawan akan ikut dihapus. Rincian payroll yang sudah tersimpan tetap dipertahankan.">
                                             <?= csrf_field() ?>
                                             <button class="btn btn-sm btn-ghost" type="submit" style="color:var(--rose-600)" title="Hapus"><?= icon('trash') ?></button>
                                         </form>
@@ -195,9 +195,9 @@ $isEdit = $editing !== null;
                             <td>
                                 <div class="flex" style="gap:2px">
                                     <a class="btn btn-sm btn-ghost" href="<?= url('components?edit=' . $component['id']) ?>" title="Ubah"><?= icon('edit') ?></a>
-                                    <?php if ((int) $component['assign_count'] === 0): ?>
+                                    <?php if (!in_array(strtoupper((string) $component['code']), SalaryModel::LOCKED_CODES, true)): ?>
                                         <form class="inline-form" method="post" action="<?= url('components/' . $component['id'] . '/delete') ?>"
-                                              data-confirm="Hapus komponen <?= e($component['name']) ?>?">
+                                              data-confirm="Hapus jenis <?= e($component['name']) ?>? <?= number_id((int) ($component['assignment_total_count'] ?? 0)) ?> penugasan karyawan akan ikut dihapus. Rincian payroll yang sudah tersimpan tetap dipertahankan.">
                                             <?= csrf_field() ?>
                                             <button class="btn btn-sm btn-ghost" type="submit" style="color:var(--rose-600)" title="Hapus"><?= icon('trash') ?></button>
                                         </form>

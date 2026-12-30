@@ -33,10 +33,16 @@ final class SalaryModel
 
     public function settings(): array
     {
+        $financeFinalizerRoles = array_values(array_unique(array_filter(
+            Settings::json('payroll_finance_finalizer_roles'),
+            static fn ($role): bool => in_array($role, ['HR', 'ADMIN'], true)
+        )));
+
         return [
             'cutoff_day'   => (int) (Settings::get('payroll_cutoff_day') ?: 25),
             'pay_day'      => (int) (Settings::get('payroll_pay_day') ?: 28),
             'auto_cutoff'  => Settings::bool('payroll_auto_cutoff', true),
+            'finance_finalizer_roles' => $financeFinalizerRoles,
             'pph_enabled'  => Settings::bool('payroll_pph_enabled', true),
             'pph_method'   => strtoupper((string) (Settings::get('payroll_pph_method') ?: 'TER')),
             'pph_rate'     => (float) (Settings::get('payroll_pph_rate') ?: 5),
@@ -131,6 +137,7 @@ final class SalaryModel
     {
         $sql = "SELECT sc.*,
                        (SELECT COUNT(*) FROM employee_components ec WHERE ec.component_id = sc.id AND ec.is_active = 1) AS assign_count,
+                       (SELECT COUNT(*) FROM employee_components ec WHERE ec.component_id = sc.id) AS assignment_total_count,
                        (SELECT COALESCE(SUM(ec.amount_override), 0) FROM employee_components ec WHERE ec.component_id = sc.id AND ec.is_active = 1) AS override_total
                 FROM salary_components sc";
         if ($activeOnly) {
@@ -176,9 +183,22 @@ final class SalaryModel
         ];
     }
 
-    public function deleteComponent(int $id): void
+    /** Hapus jenis komponen dan semua penugasannya; rincian payroll tersimpan sebagai snapshot terpisah. */
+    public function deleteComponent(int $id): array
     {
-        Database::delete('salary_components', 'id = ?', [$id]);
+        return Database::transaction(static function () use ($id): array {
+            if (!Database::one('SELECT id FROM salary_components WHERE id = ?', [$id])) {
+                return ['deleted' => false, 'assignments' => 0];
+            }
+
+            $assignments = Database::delete('employee_components', 'component_id = ?', [$id]);
+            $deleted = Database::delete('salary_components', 'id = ?', [$id]);
+            if ($deleted !== 1) {
+                throw new \RuntimeException('Komponen gaji gagal dihapus.');
+            }
+
+            return ['deleted' => true, 'assignments' => $assignments];
+        });
     }
 
     public function maxSortOrder(): int
@@ -764,6 +784,21 @@ final class SalaryModel
     public function savePayrollSettings(array $input): array
     {
         $errors = [];
+        $rawFinalizerRoles = $input['finance_finalizer_roles'] ?? [];
+        $financeFinalizerRoles = [];
+        if (!is_array($rawFinalizerRoles)) {
+            $errors['finance_finalizer_roles'] = 'Pilihan role finalisasi payroll tidak valid.';
+        } else {
+            foreach ($rawFinalizerRoles as $role) {
+                if (!in_array($role, ['HR', 'ADMIN'], true)) {
+                    $errors['finance_finalizer_roles'] = 'Role finalisasi payroll tidak dikenali.';
+                    continue;
+                }
+                if (!in_array($role, $financeFinalizerRoles, true)) {
+                    $financeFinalizerRoles[] = $role;
+                }
+            }
+        }
 
         $cutoff = (int) ($input['cutoff_day'] ?? 0);
         $payDay = (int) ($input['pay_day'] ?? 0);
@@ -818,6 +853,7 @@ final class SalaryModel
             'payroll_cutoff_day'       => $cutoff,
             'payroll_pay_day'          => $payDay,
             'payroll_auto_cutoff'      => (int) ($input['auto_cutoff'] ?? 0),
+            'payroll_finance_finalizer_roles' => $financeFinalizerRoles,
             'payroll_pph_enabled'      => (int) ($input['pph_enabled'] ?? 0),
             'payroll_pph_method'       => $method,
             'payroll_pph_rate'         => $this->trim($rate),

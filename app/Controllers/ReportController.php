@@ -7,21 +7,25 @@ use App\Core\Audit;
 use App\Core\Controller;
 use App\Core\Pdf;
 use App\Core\View;
+use App\Models\ExpenseModel;
+use App\Models\LeaveModel;
 use App\Models\OrgModel;
 use App\Models\ReportModel;
 
 /**
- * Laporan & cetak: presensi, lembur, cuti, payroll — tampilan web,
+ * Laporan & cetak: presensi, lembur, cuti, klaim/reimbursement, payroll — tampilan web,
  * export CSV (Excel-ready), dan PDF landscape ber-kop.
  */
 final class ReportController extends Controller
 {
     private ReportModel $reports;
+    private ExpenseModel $expenses;
     private OrgModel $org;
 
     public function __construct()
     {
         $this->reports = new ReportModel();
+        $this->expenses = new ExpenseModel();
         $this->org = new OrgModel();
     }
 
@@ -46,7 +50,9 @@ final class ReportController extends Controller
             'units'      => $this->org->units(),
             'departments' => $this->org->departments(),
             'leaveTypes' => (new \App\Models\LeaveModel())->types(),
-            'monthLabel' => $this->reports->monthLabel((string) $filters['month']),
+            'claimCategories' => $type === 'claims' ? $this->expenses->categories() : [],
+            'claimStatuses' => ExpenseModel::STATUSES,
+            'monthLabel' => $filters['month'] !== '' ? $this->reports->monthLabel((string) $filters['month']) : 'Semua periode',
             'canSeePayroll' => \App\Core\Auth::hasRole(['HR', 'FIN']),
         ] + $this->withInput());
     }
@@ -126,19 +132,40 @@ final class ReportController extends Controller
     private function filters(string $type): array
     {
         $month = (string) ($_GET['month'] ?? date('Y-m'));
-        if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        if ($type === 'claims' && strtolower($month) === 'all') {
+            $month = '';
+        } elseif (!preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = date('Y-m');
         }
 
+        $status = strtoupper((string) ($_GET['status'] ?? ''));
+        $statusOptions = match ($type) {
+            'claims' => array_merge(['OPEN'], array_keys(ExpenseModel::STATUSES)),
+            'overtime', 'leave' => ['OPEN', 'PENDING', 'MANAGER_APPROVED', 'APPROVED', 'REJECTED', 'CANCELLED'],
+            default => [],
+        };
+        if (!in_array($status, $statusOptions, true)) {
+            $status = '';
+        }
+
+        $overtimeType = strtoupper((string) ($_GET['overtime_type'] ?? ''));
+        if (!in_array($overtimeType, ['REQUEST', 'SCHEDULED'], true)) {
+            $overtimeType = '';
+        }
+
         return [
-            'type'       => $type,
-            'month'      => $month,
-            'year'       => (int) ($_GET['year'] ?? date('Y')),
-            'unit'       => (int) ($_GET['unit'] ?? 0),
-            'department' => (int) ($_GET['department'] ?? 0),
-            'leave_type' => (int) ($_GET['leave_type'] ?? 0),
-            'period'     => (int) ($_GET['period'] ?? 0),
-            'q'          => trim((string) ($_GET['q'] ?? '')),
+            'type'          => $type,
+            'month'         => $month,
+            'year'          => (int) ($_GET['year'] ?? date('Y')),
+            'unit'          => (int) ($_GET['unit'] ?? 0),
+            'department'    => (int) ($_GET['department'] ?? 0),
+            'employee'      => (int) ($_GET['employee'] ?? 0),
+            'leave_type'    => (int) ($_GET['leave_type'] ?? 0),
+            'overtime_type' => $type === 'overtime' ? $overtimeType : '',
+            'period'        => (int) ($_GET['period'] ?? 0),
+            'category'      => (int) ($_GET['category'] ?? 0),
+            'status'        => $status,
+            'q'             => trim((string) ($_GET['q'] ?? '')),
         ];
     }
 
@@ -147,6 +174,7 @@ final class ReportController extends Controller
         return match ($type) {
             'overtime' => $this->reports->overtime($filters),
             'leave'    => $this->reports->leave($filters) + ['by_type' => $this->reports->leaveByType((int) $filters['year'], $filters)],
+            'claims'   => $this->reports->claims($filters),
             'payroll'  => $this->reports->payroll($filters),
             default    => $this->reports->attendance($filters),
         };
@@ -218,6 +246,28 @@ final class ReportController extends Controller
             return [$header, $rows];
         }
 
+        if ($type === 'claims') {
+            $header = ['No. Klaim', 'Tanggal Klaim', 'NIK', 'Nama Karyawan', 'Unit', 'Departemen', 'Kategori',
+                'Keterangan', 'Nominal (Rp)', 'Status', 'Atasan', 'Disetujui Oleh', 'No. Slip', 'Tanggal Dibayar'];
+            foreach ($lines as $row) {
+                $rows[] = [
+                    $row['claim_number'], $row['claim_date'], $row['employee_code'], $row['full_name'],
+                    $row['unit_name'] ?? '-', $row['department_name'] ?? '-', $row['category_name'],
+                    $row['description'], (float) $row['amount'],
+                    ExpenseModel::STATUSES[$row['status']] ?? $row['status'],
+                    $row['manager_name'] ?? '-', $row['approver_name'] ?? '-',
+                    $row['slip_number'] ?? '-', $row['paid_at'] ?? '-',
+                ];
+            }
+            $totals = $data['totals'];
+            $rows[] = [
+                'TOTAL', (int) $totals['claims'] . ' klaim', '', '', '', '', '', 'Nominal pengajuan',
+                (float) $totals['amount'], '', '', '', '', '',
+            ];
+
+            return [$header, $rows];
+        }
+
         // payroll
         $header = ['Periode', 'Unit', 'Status', 'Karyawan', 'Bruto (Rp)', 'Potongan (Rp)', 'Net (Rp)', 'BPJS Perusahaan (Rp)', 'Tanggal Bayar'];
         if (!empty($filters['period'])) {
@@ -269,12 +319,66 @@ final class ReportController extends Controller
     private function subtitle(string $type, array $filters): string
     {
         $parts = [];
-        if ($type === 'attendance' || $type === 'overtime') {
-            $parts[] = 'Periode ' . $this->reports->monthLabel((string) $filters['month']);
+        if (in_array($type, ['attendance', 'overtime', 'claims'], true)) {
+            $parts[] = $type === 'claims' && $filters['month'] === ''
+                ? 'Semua periode'
+                : 'Periode ' . $this->reports->monthLabel((string) $filters['month']);
         } elseif ($type === 'leave') {
             $parts[] = 'Tahun ' . (int) $filters['year'];
         } else {
             $parts[] = 'Tahun ' . (int) $filters['year'];
+        }
+
+        if ($type === 'overtime') {
+            if ($filters['overtime_type'] !== '') {
+                $parts[] = 'Jenis: ' . ($filters['overtime_type'] === 'SCHEDULED' ? 'Terjadwal' : 'Pengajuan');
+            }
+            if ($filters['status'] !== '') {
+                $statusLabels = [
+                    'OPEN'             => 'Perlu Tindakan',
+                    'PENDING'          => 'Menunggu Atasan',
+                    'MANAGER_APPROVED' => 'Menunggu HR',
+                    'APPROVED'         => 'Disetujui',
+                    'REJECTED'         => 'Ditolak',
+                    'CANCELLED'        => 'Dibatalkan',
+                ];
+                $parts[] = 'Status: ' . ($statusLabels[$filters['status']] ?? $filters['status']);
+            }
+        } elseif ($type === 'leave') {
+            if ((int) $filters['leave_type'] > 0) {
+                foreach ((new LeaveModel())->types() as $leaveType) {
+                    if ((int) $leaveType['id'] === (int) $filters['leave_type']) {
+                        $parts[] = 'Jenis cuti: ' . $leaveType['name'];
+                        break;
+                    }
+                }
+            }
+            if ($filters['status'] !== '') {
+                $statusLabels = [
+                    'OPEN'             => 'Perlu Tindakan',
+                    'PENDING'          => 'Menunggu Atasan',
+                    'MANAGER_APPROVED' => 'Menunggu HR',
+                    'APPROVED'         => 'Disetujui',
+                    'REJECTED'         => 'Ditolak',
+                    'CANCELLED'        => 'Dibatalkan',
+                ];
+                $parts[] = 'Status: ' . ($statusLabels[$filters['status']] ?? $filters['status']);
+            }
+        }
+
+        if ($type === 'claims') {
+            if ($filters['status'] !== '') {
+                $statusLabel = $filters['status'] === 'OPEN'
+                    ? 'Semua yang berjalan'
+                    : (ExpenseModel::STATUSES[$filters['status']] ?? $filters['status']);
+                $parts[] = 'Status: ' . $statusLabel;
+            }
+            if ((int) $filters['category'] > 0) {
+                $category = $this->expenses->findCategory((int) $filters['category']);
+                if ($category) {
+                    $parts[] = 'Kategori: ' . $category['name'];
+                }
+            }
         }
 
         if ((int) $filters['unit'] > 0) {
@@ -302,6 +406,7 @@ final class ReportController extends Controller
     {
         return match ($type) {
             'attendance', 'overtime' => str_replace('-', '', (string) $filters['month']),
+            'claims' => $filters['month'] !== '' ? str_replace('-', '', (string) $filters['month']) : 'all',
             default => (string) (int) $filters['year'],
         };
     }

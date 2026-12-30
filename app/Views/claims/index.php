@@ -15,6 +15,14 @@ $exportQuery = http_build_query(array_filter([
     'month'      => $filters['month'] ?: null,
     'q'          => $filters['q'] ?: null,
 ], static fn ($v) => $v !== null && $v !== ''));
+$pdfQuery = http_build_query(array_filter([
+    'status'     => $filters['status'] ?: null,
+    'category'   => $filters['category'] ?: null,
+    'unit'       => $filters['unit'] ?: null,
+    'department' => $filters['department'] ?: null,
+    'month'      => $filters['month'] ?: 'all',
+    'q'          => $filters['q'] ?: null,
+], static fn ($v) => $v !== null && $v !== ''));
 ?>
 <div class="page-head">
     <div>
@@ -23,6 +31,7 @@ $exportQuery = http_build_query(array_filter([
     </div>
     <div class="page-head__actions">
         <a class="btn btn-outline" href="<?= url('claims/export' . ($exportQuery ? '?' . $exportQuery : '')) ?>"><?= icon('download') ?> Export CSV</a>
+        <a class="btn btn-primary" href="<?= e(url('reports/claims/pdf?' . $pdfQuery)) ?>" target="_blank" rel="noopener"><?= icon('printer') ?> Cetak PDF</a>
         <?php if (\App\Core\Auth::hasRole('HR')): ?>
             <a class="btn btn-primary" href="<?= url('claims/categories') ?>"><?= icon('sliders') ?> Kategori Klaim</a>
         <?php endif; ?>
@@ -122,7 +131,7 @@ $exportQuery = http_build_query(array_filter([
                     <tr>
                         <?php if ($canDecide): ?>
                             <td>
-                                <?php if (in_array($claim['status'], ['PENDING', 'MANAGER_APPROVED'], true)): ?>
+                                <?php if ($canAct($claim)): ?>
                                     <input type="checkbox" name="ids[]" value="<?= (int) $claim['id'] ?>">
                                 <?php endif; ?>
                             </td>

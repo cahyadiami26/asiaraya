@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\AnnouncementModel;
 use App\Models\DashboardModel;
 
 final class DashboardController extends Controller
@@ -28,7 +29,7 @@ final class DashboardController extends Controller
 
         $badges = $this->model->badges($user);
 
-        if ($user['role'] === 'HR') {
+        if (Auth::isHrRole((string) ($user['role'] ?? ''))) {
             $this->renderHrDashboard($user, $badges);
             return;
         }
@@ -111,6 +112,11 @@ final class DashboardController extends Controller
         $requests = $this->model->myRequests($employeeId);
         $payroll = $this->model->myPayroll($employeeId);
         $schedule = $this->model->employeeScheduleNext($employeeId, 5);
+        try {
+            $announcements = (new AnnouncementModel())->feed($user, [], 4);
+        } catch (\Throwable) {
+            $announcements = [];
+        }
 
         $this->view('dashboard/employee', [
             'title'      => 'Dashboard Karyawan',
@@ -118,9 +124,10 @@ final class DashboardController extends Controller
             'user'       => $user,
             'attendance' => $attendance,
             'requests'   => $requests,
-            'payroll'    => $payroll,
-            'schedule'   => $schedule,
-            'badges'     => $badges,
+            'payroll'      => $payroll,
+            'schedule'     => $schedule,
+            'announcements' => $announcements,
+            'badges'       => $badges,
             'greeting'   => $this->greeting(),
         ]);
     }
@@ -208,7 +215,7 @@ final class DashboardController extends Controller
                  ORDER BY e.full_name LIMIT 12",
                 [$like, $like, $like]
             );
-            if ($user['role'] === 'HR') {
+            if (Auth::isHrRole((string) ($user['role'] ?? ''))) {
                 $results['departments'] = Database::all(
                     'SELECT d.id, d.name, d.code, bu.name AS unit_name FROM departments d
                      LEFT JOIN business_units bu ON bu.id = d.business_unit_id

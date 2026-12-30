@@ -2,7 +2,7 @@
 /**
  * Detail periode payroll: alur status, rekap departemen, daftar slip.
  * @var array $period, $items, $recap, $filters, $statuses
- * @var bool $isHr, $isFin
+ * @var bool $isHr, $isFin, $canFinalizeFinance
  * @var array $old, $errors
  */
 $status = (string) $period['status'];
@@ -20,8 +20,8 @@ $departmentOptions = array_map(static fn ($row) => (string) $row['department_nam
 $canCalculate = $isHr && in_array($status, ['DRAFT', 'CALCULATED'], true);
 $canSubmit = $isHr && $status === 'CALCULATED' && (int) $period['total_employee'] > 0;
 $canReopen = $isHr && in_array($status, ['SENT_TO_FINANCE', 'FINANCE_APPROVED'], true);
-$canApprove = $isFin && $status === 'SENT_TO_FINANCE';
-$canPay = $isFin && $status === 'FINANCE_APPROVED';
+$canApprove = $canFinalizeFinance && $status === 'SENT_TO_FINANCE';
+$canPay = $canFinalizeFinance && $status === 'FINANCE_APPROVED';
 ?>
 <div class="page-head">
     <div>
@@ -81,7 +81,7 @@ $canPay = $isFin && $status === 'FINANCE_APPROVED';
                 <?php endif; ?>
                 <?php if ($canApprove): ?>
                     <form method="post" action="<?= url('payroll/' . $period['id'] . '/approve') ?>"
-                          data-confirm="Setujui payroll ini sebagai Finance?">
+                          data-confirm="Setujui payroll ini? Penandatangan slip akan tetap Finance Division.">
                         <?= csrf_field() ?>
                         <button class="btn btn-primary btn-sm" type="submit"><?= icon('check') ?> Setujui</button>
                     </form>
@@ -112,8 +112,11 @@ $canPay = $isFin && $status === 'FINANCE_APPROVED';
                 </div>
                 <div>
                     <span class="muted" style="display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700">Tanda Tangan Finance</span>
-                    <b><?= e($period['fin_signature_name'] ?: '—') ?></b>
+                    <b><?= e($period['fin_signature_name'] ?: 'Finance Division') ?></b>
                     <span class="muted"><?= $period['fin_signature_at'] ? tanggal($period['fin_signature_at'], 'd M Y H:i') : '' ?></span>
+                    <?php if (!empty($period['finance_by_name']) && $period['finance_by_name'] !== ($period['fin_signature_name'] ?: 'Finance Division')): ?>
+                        <span class="muted">Finalisasi oleh <?= e($period['finance_by_name']) ?></span>
+                    <?php endif; ?>
                 </div>
                 <div>
                     <span class="muted" style="display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700">Dibayar</span>

@@ -620,6 +620,7 @@ return static function (): array {
         ['attendance_photo_quality', '70', 'attendance'],
         // overtime
         ['overtime_enabled', '1', 'overtime'],
+        ['overtime_rate_mode', 'GOVERNMENT', 'overtime'],
         ['overtime_first_hour_multiplier', '1.5', 'overtime'],
         ['overtime_next_hour_multiplier', '2', 'overtime'],
         ['overtime_holiday_multiplier', '2', 'overtime'],
@@ -631,6 +632,7 @@ return static function (): array {
         ['payroll_cutoff_day', '25', 'payroll'],
         ['payroll_pay_day', '28', 'payroll'],
         ['payroll_auto_cutoff', '1', 'payroll'],
+        ['payroll_finance_finalizer_roles', '[]', 'payroll'],
         ['payroll_pph_enabled', '1', 'payroll'],
         ['payroll_pph_method', 'TER', 'payroll'],
         ['payroll_pph_rate', '5', 'payroll'],
@@ -1866,6 +1868,11 @@ return static function (): array {
     ] as [$date, $name]) {
         Database::insert('holidays', ['holiday_date' => $date, 'name' => $name, 'is_national' => 1]);
     }
+
+    /* ---------------- Batch 21: token demo REST API ---------------- */
+    $seedApi = require BASE_PATH . '/database/seed_api.php';
+    $log = array_merge($log, $seedApi());
+    // >>> api-seed
 
     $totalEmployees = (int) Database::value('SELECT COUNT(*) FROM employees');
     $log[] = 'Data organisasi, ' . $totalEmployees . ' karyawan, presensi, lembur, cuti, dan komponen gaji dibuat.';

@@ -135,6 +135,7 @@ final class PayrollController extends Controller
             'statuses'  => PayrollModel::STATUSES,
             'isHr'      => Auth::hasRole('HR'),
             'isFin'     => Auth::hasRole('FIN'),
+            'canFinalizeFinance' => Auth::canFinalizePayroll(),
         ] + $this->withInput());
     }
 
@@ -164,19 +165,23 @@ final class PayrollController extends Controller
 
     public function approve(string $id): void
     {
-        $this->requireRole('FIN');
+        if (!Auth::canFinalizePayroll()) {
+            $this->abort(403, 'Anda tidak memiliki izin untuk finalisasi payroll Finance.');
+        }
         $result = $this->payroll->approveFinance((int) $id);
         if ($result['error'] !== null) {
             flash('error', $result['error']);
             back('/payroll/' . (int) $id);
         }
-        flash('success', 'Payroll disetujui Finance. Tandai pembayaran setelah transfer dilakukan.');
+        flash('success', 'Payroll disetujui. Tandai pembayaran setelah transfer dilakukan.');
         redirect('/payroll/' . (int) $id);
     }
 
     public function pay(string $id): void
     {
-        $this->requireRole('FIN');
+        if (!Auth::canFinalizePayroll()) {
+            $this->abort(403, 'Anda tidak memiliki izin untuk finalisasi payroll Finance.');
+        }
         $result = $this->payroll->markPaid((int) $id);
         if ($result['error'] !== null) {
             flash('error', $result['error']);
@@ -256,6 +261,8 @@ final class PayrollController extends Controller
             'title'      => 'Slip ' . ($item['slip_number'] ?? ''),
             'pageTitle'  => 'Detail Slip Gaji',
             'item'       => $item,
+            'unit'       => $this->slipUnit($item),
+            'company'    => $this->slipCompany($item),
             'components' => $this->payroll->itemComponents((int) $id),
             'isHr'       => Auth::hasRole('HR'),
             'isFin'      => Auth::hasRole('FIN'),
@@ -281,14 +288,8 @@ final class PayrollController extends Controller
             'components' => $components,
             'verifyUrl'  => $verifyUrl,
             'qrPath'     => $qrPath,
-            'company'    => [
-                'name'    => (string) setting('company_name', 'PT Asia Raya Group'),
-                'legal'   => (string) setting('company_legal_name', ''),
-                'address' => (string) setting('company_address', ''),
-                'phone'   => (string) setting('company_phone', ''),
-                'email'   => (string) setting('company_email', ''),
-                'npwp'    => (string) setting('company_npwp', ''),
-            ],
+            'company'    => $this->slipCompany($item),
+            'unit'       => $this->slipUnit($item),
             'printedAt'  => date('d M Y H:i'),
         ]);
 
@@ -330,11 +331,25 @@ final class PayrollController extends Controller
             'pageTitle'  => 'Verifikasi Slip Gaji',
             'item'       => $item,
             'components' => $components,
-            'company'    => (string) setting('company_name', 'PT Asia Raya Group'),
+            'company'    => $item !== null
+                ? ($this->slipCompany($item)['name'] ?? setting('company_name', 'PT Asia Raya Group'))
+                : (string) setting('company_name', 'PT Asia Raya Group'),
+            'unit'       => $item !== null ? $this->slipUnit($item) : null,
         ], 'layouts/auth');
     }
 
     /* ============================================================ internal */
+
+    /** Identitas badan hukum & unit karyawan untuk kepala slip (lihat PayrollModel). */
+    private function slipCompany(array $item): array
+    {
+        return $this->payroll->slipCompany($item);
+    }
+
+    private function slipUnit(array $item): array
+    {
+        return $this->payroll->slipUnit($item);
+    }
 
     private function canView(array $item): bool
     {

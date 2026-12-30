@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\ApprovalEngine;
 use App\Core\Database;
 use App\Core\Settings;
 
@@ -13,9 +14,9 @@ use App\Core\Settings;
  *  - type = REQUEST   → pengajuan mandiri karyawan, approval dua tahap (atasan → HR)
  *  - type = SCHEDULED → penugasan massal oleh HR, langsung APPROVED kecuali diminta draft
  *
- * Model ini juga menjadi satu-satunya sumber rumus kompensasi lembur:
- * upah per jam = gaji pokok / divisor, jam pertama ×1.5, jam berikutnya ×2,
- * dikali multiplier hari libur bila tanggal jatuh pada akhir pekan/hari besar.
+ * Model ini menjadi satu-satunya sumber rumus kompensasi lembur: tarif tetap
+ * per jam sesuai kebijakan HR (atau skema lama berbasis gaji untuk kompatibilitas),
+ * dikalikan pengali hari libur bila tanggal jatuh pada akhir pekan/hari besar.
  */
 final class OvertimeModel
 {
@@ -33,15 +34,47 @@ final class OvertimeModel
 
     public function settings(): array
     {
+        $rateSettings = [];
+        foreach (range(1, 12) as $hour) {
+            $rateSettings[$hour] = 'overtime_hour_' . $hour . '_amount';
+        }
+        $hourlyRates = [];
+        $fixedRatesComplete = true;
+        foreach ($rateSettings as $hour => $key) {
+            $value = Settings::get($key);
+            if ($value === null || trim((string) $value) === '') {
+                $fixedRatesComplete = false;
+                $hourlyRates[$hour] = null;
+                continue;
+            }
+            $hourlyRates[$hour] = (float) $value;
+        }
+
+        // Instalasi lama belum memiliki kunci mode. Pertahankan penggunaan tarif
+        // tetap bila semuanya pernah disimpan; selain itu, tetap pada skema
+        // standar pemerintah yang sudah berlaku sebelumnya.
+        $configuredMode = strtoupper(trim((string) Settings::get('overtime_rate_mode', '')));
+        if (!in_array($configuredMode, ['FIXED', 'GOVERNMENT'], true)) {
+            $configuredMode = $fixedRatesComplete ? 'FIXED' : 'GOVERNMENT';
+        }
+        $rateModeWarning = $configuredMode === 'FIXED' && !$fixedRatesComplete;
+        if ($rateModeWarning) {
+            $configuredMode = 'GOVERNMENT';
+        }
+
         return [
-            'enabled'      => Settings::bool('overtime_enabled', true),
-            'divisor'      => (float) (Settings::get('overtime_divisor') ?: 173),
-            'first'        => (float) (Settings::get('overtime_first_hour_multiplier') ?: 1.5),
-            'next'         => (float) (Settings::get('overtime_next_hour_multiplier') ?: 2),
-            'holiday'      => (float) (Settings::get('overtime_holiday_multiplier') ?: 2),
-            'max_hours'    => (float) (Settings::get('overtime_max_hours') ?: 4),
-            'min_minutes'  => (int) (Settings::get('overtime_min_minutes') ?: 30),
-            'max_amount'   => (float) (Settings::get('overtime_max_compensation') ?: 0),
+            'enabled'             => Settings::bool('overtime_enabled', true),
+            'divisor'             => (float) (Settings::get('overtime_divisor') ?: 173),
+            'first'               => (float) (Settings::get('overtime_first_hour_multiplier') ?: 1.5),
+            'next'                => (float) (Settings::get('overtime_next_hour_multiplier') ?: 2),
+            'holiday'             => (float) (Settings::get('overtime_holiday_multiplier') ?: 2),
+            'max_hours'           => (float) (Settings::get('overtime_max_hours') ?: 4),
+            'min_minutes'         => (int) (Settings::get('overtime_min_minutes') ?: 30),
+            'max_amount'          => (float) (Settings::get('overtime_max_compensation') ?: 0),
+            'hourly_rates'        => $hourlyRates,
+            'rate_mode'           => $configuredMode,
+            'rate_mode_warning'   => $rateModeWarning,
+            'fixed_rates_enabled' => $configuredMode === 'FIXED',
         ];
     }
 
@@ -59,6 +92,15 @@ final class OvertimeModel
         return $dow >= 6 || $this->holiday($date) !== null;
     }
 
+    /** All configured holiday dates used by the client-side overtime estimate. */
+    public function holidayDates(): array
+    {
+        return array_map(
+            static fn (array $row): string => (string) $row['holiday_date'],
+            Database::all('SELECT holiday_date FROM holidays')
+        );
+    }
+
     /**
      * Rincian kompensasi lembur.
      * @return array{amount: float, hourly: float, hours: float, capped: bool, multiplier: float, breakdown: array<int, array{label: string, hours: float, rate: float, amount: float}>}
@@ -73,7 +115,7 @@ final class OvertimeModel
     public function compute(float $salary, float $hours, ?string $date = null): array
     {
         $policy = $this->settings();
-        $hourly = $policy['divisor'] > 0 ? $salary / $policy['divisor'] : 0.0;
+        $salaryHourly = $policy['divisor'] > 0 ? $salary / $policy['divisor'] : 0.0;
 
         $requested = max(0.0, round($hours, 2));
         $limit = (float) $policy['max_hours'];
@@ -82,27 +124,49 @@ final class OvertimeModel
         $holidayRate = $date !== null ? $this->isHolidayRate($date) : false;
         $multiplier = $holidayRate ? $policy['holiday'] : 1.0;
 
-        $firstHours = min(1.0, $hours);
-        $restHours = max(0.0, $hours - 1.0);
-        $firstRate = $hourly * $policy['first'] * $multiplier;
-        $nextRate = $hourly * $policy['next'] * $multiplier;
-
         $breakdown = [];
-        if ($firstHours > 0) {
-            $breakdown[] = [
-                'label'  => 'Jam pertama (×' . $this->trim($policy['first'] * $multiplier) . ')',
-                'hours'  => $firstHours,
-                'rate'   => $firstRate,
-                'amount' => $firstHours * $firstRate,
-            ];
-        }
-        if ($restHours > 0) {
-            $breakdown[] = [
-                'label'  => 'Jam berikutnya (×' . $this->trim($policy['next'] * $multiplier) . ')',
-                'hours'  => $restHours,
-                'rate'   => $nextRate,
-                'amount' => $restHours * $nextRate,
-            ];
+        if ($policy['fixed_rates_enabled']) {
+            $remaining = $hours;
+            $hourIndex = 1;
+            while ($remaining > 0.0001) {
+                $segmentHours = min(1.0, $remaining);
+                $baseRate = (float) $policy['hourly_rates'][min($hourIndex, 12)];
+                $rate = $baseRate * $multiplier;
+                $label = 'Jam ke-' . $hourIndex . ' (tarif tetap)';
+                $breakdown[] = [
+                    'label'  => $label,
+                    'hours'  => $segmentHours,
+                    'rate'   => $rate,
+                    'amount' => $segmentHours * $rate,
+                ];
+                $remaining = round($remaining - $segmentHours, 4);
+                $hourIndex++;
+            }
+            $hourly = (float) $policy['hourly_rates'][1];
+        } else {
+            // Kompatibilitas saat kebijakan lama belum diganti tarif tetapnya.
+            $firstHours = min(1.0, $hours);
+            $restHours = max(0.0, $hours - 1.0);
+            $firstRate = $salaryHourly * $policy['first'] * $multiplier;
+            $nextRate = $salaryHourly * $policy['next'] * $multiplier;
+
+            if ($firstHours > 0) {
+                $breakdown[] = [
+                    'label'  => 'Jam pertama (×' . $this->trim($policy['first'] * $multiplier) . ')',
+                    'hours'  => $firstHours,
+                    'rate'   => $firstRate,
+                    'amount' => $firstHours * $firstRate,
+                ];
+            }
+            if ($restHours > 0) {
+                $breakdown[] = [
+                    'label'  => 'Jam berikutnya (×' . $this->trim($policy['next'] * $multiplier) . ')',
+                    'hours'  => $restHours,
+                    'rate'   => $nextRate,
+                    'amount' => $restHours * $nextRate,
+                ];
+            }
+            $hourly = $salaryHourly;
         }
 
         $calculated = array_sum(array_column($breakdown, 'amount'));
@@ -122,6 +186,7 @@ final class OvertimeModel
             'capped'          => $hoursCapped || $amountCapped,
             'multiplier'      => $multiplier,
             'holiday'         => $holidayRate,
+            'rate_mode'       => $policy['rate_mode'],
             'breakdown'       => $breakdown,
         ];
     }
@@ -131,21 +196,36 @@ final class OvertimeModel
         return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
     }
 
-    /** Baris simulasi tarif untuk panel kebijakan (asumsi gaji 10 juta). */
+    /** Baris simulasi tarif untuk panel kebijakan (skema lama memakai gaji Rp10 juta). */
     public function policyPreview(float $salary = 10000000): array
     {
         $policy = $this->settings();
-        $hourly = $policy['divisor'] > 0 ? $salary / $policy['divisor'] : 0;
+        $salaryHourly = $policy['divisor'] > 0 ? $salary / $policy['divisor'] : 0;
         $cap = (float) $policy['max_amount'];
-        $maxIndex = max(1, min(8, (int) $policy['max_hours']));
+        $maxIndex = max(1, min(12, (int) ceil($policy['max_hours'])));
         $rows = [];
         for ($index = 1; $index <= $maxIndex; $index++) {
-            $firstHours = min(1, $index);
-            $rest = max(0, $index - 1);
-            $regular = $firstHours * $hourly * $policy['first'] + $rest * $hourly * $policy['next'];
+            $hours = min((float) $index, (float) $policy['max_hours']);
+            if ($policy['fixed_rates_enabled']) {
+                $regular = 0.0;
+                $remaining = $hours;
+                $hourIndex = 1;
+                while ($remaining > 0.0001) {
+                    $segmentHours = min(1.0, $remaining);
+                    $regular += $segmentHours * (float) $policy['hourly_rates'][min($hourIndex, 12)];
+                    $remaining = round($remaining - $segmentHours, 4);
+                    $hourIndex++;
+                }
+            } else {
+                $firstHours = min(1.0, $hours);
+                $rest = max(0.0, $hours - 1.0);
+                $regular = $firstHours * $salaryHourly * $policy['first']
+                    + $rest * $salaryHourly * $policy['next'];
+            }
+
             $holidayRate = $regular * $policy['holiday'];
             $rows[] = [
-                'hours'    => $index,
+                'hours'    => round($hours, 2),
                 'amount'   => round($cap > 0 ? min($regular, $cap) : $regular, 2),
                 'holiday'  => round($cap > 0 ? min($holidayRate, $cap) : $holidayRate, 2),
                 'capped'   => $cap > 0 && ($regular > $cap || $holidayRate > $cap),
@@ -162,50 +242,89 @@ final class OvertimeModel
     public function savePolicy(array $input, ?int $actorId = null): array
     {
         $errors = [];
+        $current = $this->settings();
+        $maxHours = round((float) ($input['max_hours'] ?? $current['max_hours']), 2);
+        $maxAmount = round((float) ($input['max_amount'] ?? $current['max_amount']), 2);
+        $minMinutes = (int) ($input['min_minutes'] ?? $current['min_minutes']);
+        $holiday = round((float) ($input['holiday'] ?? $current['holiday']), 2);
+        $divisor = round((float) ($input['divisor'] ?? $current['divisor']), 2);
+        $first = round((float) ($input['first'] ?? $current['first']), 2);
+        $next = round((float) ($input['next'] ?? $current['next']), 2);
+        $rateMode = strtoupper(trim((string) ($input['rate_mode'] ?? $current['rate_mode'])));
+        $rateInput = is_array($input['hourly_rates'] ?? null) ? $input['hourly_rates'] : [];
+        $rateSettings = [];
+        foreach (range(1, 12) as $hour) {
+            $rateSettings[$hour] = 'overtime_hour_' . $hour . '_amount';
+        }
+        $hourlyRates = [];
 
-        $maxHours = round((float) ($input['max_hours'] ?? 0), 2);
-        $maxAmount = round((float) ($input['max_amount'] ?? 0), 2);
-        $minMinutes = (int) ($input['min_minutes'] ?? 0);
-        $divisor = round((float) ($input['divisor'] ?? 0), 2);
-        $first = round((float) ($input['first'] ?? 0), 2);
-        $next = round((float) ($input['next'] ?? 0), 2);
-        $holiday = round((float) ($input['holiday'] ?? 0), 2);
-
+        if (!in_array($rateMode, ['FIXED', 'GOVERNMENT'], true)) {
+            $errors['rate_mode'] = 'Pilih skema tarif lembur yang valid.';
+        }
         if ($maxHours < 1 || $maxHours > 12) {
             $errors['max_hours'] = 'Batas maksimum jam lembur harus antara 1 dan 12 jam per hari.';
         }
         if ($maxAmount < 0 || $maxAmount > 100000000) {
             $errors['max_amount'] = 'Batas maksimum kompensasi harus antara Rp0 (tanpa batas) dan Rp100.000.000.';
         }
-        if ($minMinutes < 0 || ($maxHours > 0 && $minMinutes > $maxHours * 60)) {
+        if ($minMinutes < 0 || $minMinutes > 720 || ($maxHours > 0 && $minMinutes > $maxHours * 60)) {
             $errors['min_minutes'] = 'Durasi minimum tidak boleh melebihi batas maksimum jam per hari.';
         }
-        if ($divisor < 1 || $divisor > 400) {
-            $errors['divisor'] = 'Pembagi upah per jam harus antara 1 dan 400.';
+        if ($holiday < 1 || $holiday > 5) {
+            $errors['holiday'] = 'Multiplier hari libur harus antara 1 dan 5.';
         }
-        foreach (['first' => $first, 'next' => $next, 'holiday' => $holiday] as $key => $value) {
-            if ($value < 1 || $value > 5) {
-                $errors[$key] = 'Nilai multiplier harus antara 1 dan 5.';
+
+        if ($rateMode === 'GOVERNMENT') {
+            if ($divisor < 1 || $divisor > 400) {
+                $errors['divisor'] = 'Pembagi upah per jam harus antara 1 dan 400.';
             }
-        }
-        if ($next + 0.001 < $first) {
-            $errors['next'] = 'Multiplier jam berikutnya tidak boleh lebih kecil dari jam pertama.';
+            foreach (['first' => $first, 'next' => $next] as $key => $value) {
+                if ($value < 1 || $value > 5) {
+                    $errors[$key] = 'Nilai multiplier harus antara 1 dan 5.';
+                }
+            }
+            if ($next + 0.001 < $first) {
+                $errors['next'] = 'Multiplier jam berikutnya tidak boleh lebih kecil dari jam pertama.';
+            }
+        } elseif ($rateMode === 'FIXED') {
+            foreach ($rateSettings as $hour => $settingKey) {
+                $raw = $rateInput[$hour] ?? null;
+                if (!is_scalar($raw) || trim((string) $raw) === '' || !is_numeric($raw)) {
+                    $errors['rate_' . $hour] = 'Isi nominal tarif lembur jam ke-' . $hour . '.';
+                    continue;
+                }
+                $rate = round((float) $raw, 2);
+                if ($rate < 0 || $rate > 100000000) {
+                    $errors['rate_' . $hour] = 'Tarif per jam harus antara Rp0 dan Rp100.000.000.';
+                    continue;
+                }
+                $hourlyRates[$settingKey] = $this->trim($rate);
+            }
         }
 
         if ($errors) {
             return ['errors' => $errors, 'saved' => false];
         }
 
-        Settings::many([
-            'overtime_enabled'                => (int) ($input['enabled'] ?? 0),
-            'overtime_max_hours'              => $this->trim($maxHours),
-            'overtime_max_compensation'       => $this->trim($maxAmount),
-            'overtime_min_minutes'            => $minMinutes,
-            'overtime_divisor'                => $this->trim($divisor),
-            'overtime_first_hour_multiplier'  => $this->trim($first),
-            'overtime_next_hour_multiplier'   => $this->trim($next),
-            'overtime_holiday_multiplier'     => $this->trim($holiday),
-        ], 'overtime');
+        $settings = [
+            'overtime_rate_mode'          => $rateMode,
+            'overtime_enabled'            => (int) (array_key_exists('enabled', $input) ? (bool) $input['enabled'] : $current['enabled']),
+            'overtime_max_hours'          => $this->trim($maxHours),
+            'overtime_max_compensation'   => $this->trim($maxAmount),
+            'overtime_min_minutes'        => $minMinutes,
+            'overtime_holiday_multiplier' => $this->trim($holiday),
+        ];
+        if ($rateMode === 'GOVERNMENT') {
+            $settings += [
+                'overtime_divisor'                 => $this->trim($divisor),
+                'overtime_first_hour_multiplier'   => $this->trim($first),
+                'overtime_next_hour_multiplier'    => $this->trim($next),
+            ];
+        } else {
+            $settings += $hourlyRates;
+        }
+
+        Settings::many($settings, 'overtime');
 
         return ['errors' => [], 'saved' => true];
     }
@@ -264,6 +383,12 @@ final class OvertimeModel
         if (!empty($filters['employee'])) {
             $clauses[] = 'o.employee_id = ?';
             $params[] = (int) $filters['employee'];
+        }
+        // Atasan langsung: hanya pengajuan anggota timnya (dipakai halaman
+        // persetujuan lembur tim — tidak boleh melihat lembur karyawan lain).
+        if (!empty($filters['manager'])) {
+            $clauses[] = 'e.direct_manager_id = ?';
+            $params[] = (int) $filters['manager'];
         }
         if (!empty($filters['from'])) {
             $clauses[] = 'o.work_date >= ?';
@@ -542,6 +667,14 @@ final class OvertimeModel
                     . $this->trim($policy['max_hours']) . ' jam per hari. Sesuaikan jam atau ubah batas pada kebijakan lembur.',
             ];
         }
+        $dailyHours = $this->bookedHoursOnDate($employeeId, $date) + $hours;
+        if ($policy['max_hours'] > 0 && $dailyHours > $policy['max_hours'] + 0.0001) {
+            return [
+                'id' => null,
+                'error' => 'Total lembur karyawan pada tanggal ini akan menjadi ' . $this->trim($dailyHours)
+                    . ' jam, melebihi batas harian ' . $this->trim($policy['max_hours']) . ' jam.',
+            ];
+        }
         if ($hours > 12) {
             return ['id' => null, 'error' => 'Durasi lembur maksimal 12 jam per hari.'];
         }
@@ -553,6 +686,15 @@ final class OvertimeModel
         $type = strtoupper((string) ($data['type'] ?? 'REQUEST')) === 'SCHEDULED' ? 'SCHEDULED' : 'REQUEST';
         $autoApprove = $type === 'SCHEDULED' && (int) ($data['auto_approve'] ?? 1) === 1;
         $now = date('Y-m-d H:i:s');
+
+        if (!$autoApprove) {
+            // Pengajuan yang harus disetujui tidak boleh dibuat bila tidak ada
+            // satu pun approver yang mungkin (mis. HR tanpa atasan langsung).
+            $blocked = ApprovalEngine::submissionError($employeeId, 'overtime');
+            if ($blocked !== null) {
+                return ['id' => null, 'error' => $blocked];
+            }
+        }
 
         $record = [
             'employee_id'    => $employeeId,
@@ -610,6 +752,13 @@ final class OvertimeModel
                     . $this->trim($policy['max_hours']) . ' jam per hari.',
             ];
         }
+        $dailyHours = $this->bookedHoursOnDate((int) $row['employee_id'], (string) $row['work_date'], $id) + $hours;
+        if ($policy['max_hours'] > 0 && $dailyHours > $policy['max_hours'] + 0.0001) {
+            return [
+                'error' => 'Total lembur karyawan pada tanggal ini akan menjadi ' . $this->trim($dailyHours)
+                    . ' jam, melebihi batas harian ' . $this->trim($policy['max_hours']) . ' jam.',
+            ];
+        }
         if ($this->overlaps((int) $row['employee_id'], (string) $row['work_date'], $start, $end, $id)) {
             return ['error' => 'Jam tersebut bertabrakan dengan lembur lain karyawan ini.'];
         }
@@ -647,6 +796,13 @@ final class OvertimeModel
                     . $this->trim($policy['max_hours']) . ' jam per hari. Ubah batas pada kebijakan lembur bila perlu.',
             ];
         }
+        $dailyHours = $this->bookedHoursOnDate((int) $row['employee_id'], (string) $row['work_date'], $id) + $hours;
+        if ($policy['max_hours'] > 0 && $dailyHours > $policy['max_hours'] + 0.0001) {
+            return [
+                'error' => 'Total jam aktual lembur pada tanggal ini akan menjadi ' . $this->trim($dailyHours)
+                    . ' jam, melebihi batas harian ' . $this->trim($policy['max_hours']) . ' jam.',
+            ];
+        }
         $update = [
             'actual_hours' => $hours,
             'updated_at'   => date('Y-m-d H:i:s'),
@@ -678,37 +834,6 @@ final class OvertimeModel
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [$id]);
         return ['error' => null];
-    }
-
-    /** Keputusan massal oleh HR (tahap final). */
-    public function decideMany(array $ids, bool $approved, int $actorId, string $note = ''): int
-    {
-        $done = 0;
-        $now = date('Y-m-d H:i:s');
-        foreach (array_unique(array_map('intval', $ids)) as $id) {
-            $row = Database::one('SELECT * FROM overtime_requests WHERE id = ?', [$id]);
-            if (!$row || !in_array((string) $row['status'], self::STATUS_OPEN, true)) {
-                continue;
-            }
-            $update = [
-                'status'         => $approved ? 'APPROVED' : 'REJECTED',
-                'hr_id'          => $actorId,
-                'hr_approved_at' => $now,
-                'hr_note'        => substr($note, 0, 255) ?: null,
-                'updated_at'     => $now,
-            ];
-            if ($approved) {
-                $hours = (float) ($row['actual_hours'] ?: $row['planned_hours']);
-                $update['compensation_amount'] = $this->compensation(
-                    (int) $row['employee_id'],
-                    $hours,
-                    (string) $row['work_date']
-                )['amount'];
-            }
-            Database::update('overtime_requests', $update, 'id = ?', [$id]);
-            $done++;
-        }
-        return $done;
     }
 
     /**
@@ -781,6 +906,21 @@ final class OvertimeModel
         }
 
         return ['created' => $created, 'skipped' => $skipped, 'conflicts' => $conflicts, 'employees' => count($employeeIds), 'ids' => $ids];
+    }
+
+    /** Jam yang sudah terpakai pada tanggal tersebut, kecuali pengajuan yang sedang diubah. */
+    private function bookedHoursOnDate(int $employeeId, string $date, ?int $ignoreId = null): float
+    {
+        $sql = "SELECT COALESCE(SUM(COALESCE(actual_hours, planned_hours)), 0)
+                FROM overtime_requests
+                WHERE employee_id = ? AND work_date = ?
+                  AND status NOT IN ('REJECTED', 'CANCELLED')";
+        $params = [$employeeId, $date];
+        if ($ignoreId !== null) {
+            $sql .= ' AND id <> ?';
+            $params[] = $ignoreId;
+        }
+        return round((float) Database::value($sql, $params), 2);
     }
 
     /** Cegah lembur bertumpuk pada karyawan yang sama. */

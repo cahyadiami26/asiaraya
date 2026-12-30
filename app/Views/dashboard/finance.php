@@ -12,6 +12,7 @@ $last = $payroll['last'];
         </div>
     </div>
     <div class="page-head__actions">
+        <a class="btn btn-primary" href="<?= url('me/attendance') ?>"><?= icon('camera') ?> Presensi Saya</a>
         <a class="btn btn-outline" href="<?= url('reports') ?>"><?= icon('printer') ?> Cetak Laporan</a>
         <a class="btn btn-primary" href="<?= url('payroll') ?>"><?= icon('wallet') ?> Payroll Masuk</a>
     </div>

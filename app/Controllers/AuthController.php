@@ -41,7 +41,6 @@ final class AuthController extends Controller
             'company'      => $company,
             'stats'        => $stats,
             'googleReady'  => GoogleAuth::isConfigured() && setting('google_login_enabled', '1') === '1',
-            'demoAccounts' => $this->demoAccounts(),
             'error'        => Session::pull('login_error'),
         ], 'layouts/auth');
     }
@@ -93,7 +92,7 @@ final class AuthController extends Controller
     public function googleRedirect(): void
     {
         if (!GoogleAuth::isConfigured()) {
-            flash('warning', 'Login Google belum dikonfigurasi. Hubungi HR/IT untuk mengaktifkan integrasi Google Workspace.');
+            flash('warning', 'Login Google belum dikonfigurasi. Hubungi HR/IT untuk mengaktifkan integrasi Google.');
             redirect('/login');
         }
         $state = bin2hex(random_bytes(16));
@@ -129,7 +128,7 @@ final class AuthController extends Controller
             redirect('/login');
         }
 
-        flash('success', 'Berhasil masuk dengan Google Workspace sebagai ' . $user['full_name'] . '.');
+        flash('success', 'Berhasil masuk dengan Google sebagai ' . $user['full_name'] . '.');
         redirect('/dashboard');
     }
 
@@ -396,20 +395,5 @@ final class AuthController extends Controller
         } catch (\Throwable) {
             // ignore
         }
-    }
-
-    /** Demo accounts surfaced on the login card (only when demo data exists). */
-    private function demoAccounts(): array
-    {
-        if (!Database::tableExists('employees')) {
-            return [];
-        }
-        $rows = Database::all(
-            "SELECT email, role, full_name FROM employees
-             WHERE email IN ('hr@asiaraya.co.id','finance@asiaraya.co.id','dimas.aditya@asiaraya.co.id')"
-        );
-        $order = ['HR' => 0, 'FIN' => 1, 'KARYAWAN' => 2];
-        usort($rows, static fn ($a, $b) => ($order[$a['role']] ?? 9) <=> ($order[$b['role']] ?? 9));
-        return $rows;
     }
 }
