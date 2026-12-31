@@ -6,8 +6,9 @@ info:
     API untuk aplikasi Android karyawan PT Asia Raya Group.
 
     * Autentikasi memakai **bearer token** (opaque, dapat dicabut seketika).
-      Token dibuat lewat `POST /api/v1/auth/login`; access token berlaku 8 jam dan
-      refresh token 30 hari (dirotasi setiap kali dipakai).
+      Token dapat dibuat lewat `POST /api/v1/auth/login` (identifier/kata sandi)
+      atau `POST /api/v1/auth/google` (Google ID token); access token berlaku 8 jam
+      dan refresh token 30 hari (dirotasi setiap kali dipakai).
     * Semua balasan JSON memakai amplop `{success, data, meta}` — atau
       `{success, code, message, errors, meta}` saat gagal.
     * Setiap respons membawa header `X-Request-Id`; kirim `X-Request-Id` sendiri
@@ -16,11 +17,11 @@ info:
       membuat dua baris presensi.
     * Unduhan PDF dapat memakai bearer token **atau** URL bertanda tangan
       (`employee`, `expires`, `signature`, berlaku 5 menit) untuk DownloadManager.
-  servers:
-    - url: https://hris.asiaraya.co.id
-      description: Produksi
-    - url: http://localhost:8080
-      description: Pratinjau lokal (php-wasm + SQLite)
+servers:
+  - url: https://hris.asiaraya.co.id
+    description: Produksi
+  - url: http://localhost:8080
+    description: Pratinjau lokal (php-wasm + SQLite)
 security:
   - bearerAuth: []
 tags:
@@ -75,6 +76,62 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/auth/google:
+    post:
+      tags: [Auth]
+      summary: Masuk dengan Google ID token dan dapatkan token perangkat HRIS
+      description: |
+        Android mengirim ID token hasil Credential Manager. Server memverifikasi
+        signature RS256 dengan kunci publik Google serta issuer, audience (Web
+        OAuth Client ID server), waktu berlaku, dan email terverifikasi. Email
+        harus cocok dengan karyawan aktif; akun baru tidak dibuat otomatis.
+        Login Google mengikuti pengaturan `google_login_enabled` yang sama dengan web.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token]
+              properties:
+                id_token: { type: string, minLength: 1, maxLength: 8192, description: Google-issued OpenID Connect ID token }
+                device_name: { type: string, maxLength: 120, examples: [Pixel 8] }
+                platform: { type: string, maxLength: 40, default: android }
+                app_version: { type: string, maxLength: 30, examples: [1.0.0] }
+      responses:
+        '200':
+          description: Google identity accepted; same token/profile shape as password login
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          tokens: { $ref: '#/components/schemas/TokenPair' }
+                          employee: { $ref: '#/components/schemas/Employee' }
+        '401':
+          description: Google token invalid, expired, for another OAuth client, or has no verified email (`INVALID_GOOGLE_TOKEN`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: Google login disabled or verified email is not linked to an active employee
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Google login is not configured or signing keys could not be verified
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/v1/auth/refresh:
     post:
@@ -1426,7 +1483,17 @@ components:
         success: { type: boolean, const: false }
         code:
           type: string
-          examples: [UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_ERROR, PUNCH_REJECTED]
+          examples:
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - VALIDATION_ERROR
+            - PUNCH_REJECTED
+            - INVALID_GOOGLE_TOKEN
+            - GOOGLE_ACCOUNT_NOT_ALLOWED
+            - GOOGLE_LOGIN_DISABLED
+            - GOOGLE_LOGIN_UNAVAILABLE
+            - GOOGLE_VERIFICATION_UNAVAILABLE
         message: { type: string }
         errors:
           type: object

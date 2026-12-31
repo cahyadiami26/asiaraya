@@ -420,10 +420,18 @@ final class Auth
         Audit::log('login', 'employee', (int) $employee['id']);
     }
 
-    public static function loginViaGoogle(array $profile): ?array
+    /**
+     * Match a verified Google identity to an active employee and persist its
+     * stable Google subject. Shared by web-session and Android API sign-in.
+     */
+    public static function resolveGoogleEmployee(array $profile): ?array
     {
         $email = strtolower(trim((string) ($profile['email'] ?? '')));
-        if ($email === '' || empty($profile['email_verified'])) {
+        $googleId = trim((string) ($profile['sub'] ?? ''));
+        $emailVerified = in_array($profile['email_verified'] ?? false, [true, 1, '1', 'true'], true);
+
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false
+            || !$emailVerified || $googleId === '' || strlen($googleId) > 120) {
             return null;
         }
 
@@ -432,11 +440,31 @@ final class Auth
             return null;
         }
 
-        Database::update('employees', [
-            'google_id'      => $profile['sub'] ?? null,
-            'avatar'         => $profile['picture'] ?? $employee['avatar'],
-            'last_login_at'  => date('Y-m-d H:i:s'),
-        ], 'id = ?', [(int) $employee['id']]);
+        // A Google subject must never be linked to two HRIS employees.
+        $linkedElsewhere = Database::one(
+            'SELECT id FROM employees WHERE google_id = ? AND id <> ? LIMIT 1',
+            [$googleId, (int) $employee['id']]
+        );
+        if ($linkedElsewhere) {
+            return null;
+        }
+
+        $updates = ['google_id' => $googleId];
+        $picture = trim((string) ($profile['picture'] ?? ''));
+        if ($picture !== '' && filter_var($picture, FILTER_VALIDATE_URL) !== false) {
+            $updates['avatar'] = substr($picture, 0, 255);
+        }
+        Database::update('employees', $updates, 'id = ?', [(int) $employee['id']]);
+
+        return self::findById((int) $employee['id']);
+    }
+
+    public static function loginViaGoogle(array $profile): ?array
+    {
+        $employee = self::resolveGoogleEmployee($profile);
+        if ($employee === null) {
+            return null;
+        }
 
         self::login($employee);
         Audit::log('login_google', 'employee', (int) $employee['id']);

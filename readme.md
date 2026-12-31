@@ -1493,12 +1493,17 @@ persetujuan yang sama dengan aplikasi web, jadi tidak ada logika ganda.
 ### Autentikasi token
 
 ```bash
-# 1) Masuk → dapat access + refresh token
+# 1) Login kata sandi → dapat access + refresh token
 curl -X POST https://hris.asiaraya.co.id/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"identifier":"dimas.aditya@asiaraya.co.id","password":"Password123!","device_name":"Pixel 8","platform":"android","app_version":"1.0.0"}'
+  -d '{"identifier":"dimas.aditya@asiaraya.co.id","password":"<kata-sandi>","device_name":"Pixel 8","platform":"android","app_version":"1.0.0"}'
 
-# 2) Pakai token pada setiap request
+# 1a) Atau login Google: Android mendapat id_token dari Credential Manager
+curl -X POST https://hris.asiaraya.co.id/api/v1/auth/google \
+  -H 'Content-Type: application/json' \
+  -d '{"id_token":"<Google ID token>","device_name":"Pixel 8","platform":"android","app_version":"1.0.0"}'
+
+# 2) Pakai token HRIS pada setiap request
 curl https://hris.asiaraya.co.id/api/v1/auth/me -H 'Authorization: Bearer ar_…'
 ```
 
@@ -1527,7 +1532,7 @@ Indonesia.
 
 | Kelompok | Endpoint |
 |----------|----------|
-| Auth | `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `GET /app/config` |
+| Auth | `POST /auth/login`, `POST /auth/google`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `GET /app/config` |
 | Profil | `GET /me/profile?year=` — data kepegawaian lengkap pemilik token (alias: `GET /me`, `GET /profile`; blok datar `data.employee`) |
 | Pengumuman | `GET /announcements`, `GET /announcements/{id}`, `POST /announcements/{id}/read` |
 | Jadwal | `GET /schedule/today`, `GET /schedule?from&to`, `GET /shifts`, `GET /schedule-requests`, `POST /schedule-requests`, `POST /schedule-requests/{id}/cancel` |
@@ -2097,6 +2102,7 @@ vendor/                  # dompdf 3.1.6 + font/svg/html5 libs & phpqrcode (manua
 docs/
   openapi.yaml           # spesifikasi REST API /api/v1 (OpenAPI 3.1)
   android-app-prompt.md  # brief siap pakai untuk membangun aplikasi Android (Kotlin)
+  android-google-login.md # panduan Credential Manager → login Google API
   workflow/              # dokumentasi fungsi, workflow, dan role per modul (01–22)
 tools/preview/           # runtime pratinjau sandbox (bukan untuk produksi)
 storage/                 # logs, cache, uploads, database preview

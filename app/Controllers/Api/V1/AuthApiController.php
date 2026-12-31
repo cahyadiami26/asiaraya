@@ -9,6 +9,7 @@ use App\Core\ApiRequest;
 use App\Core\Audit;
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\GoogleAuth;
 use App\Core\Settings;
 use App\Core\Validator;
 use App\Models\AnnouncementModel;
@@ -21,7 +22,8 @@ use App\Models\OvertimeModel;
 /**
  * Login, sesi perangkat, profil, dan konfigurasi aplikasi.
  *
- * POST /api/v1/auth/login     → access + refresh token
+ * POST /api/v1/auth/login     → access + refresh token (identifier/password)
+ * POST /api/v1/auth/google    → access + refresh token (Google ID token)
  * POST /api/v1/auth/refresh   → rotasi token
  * POST /api/v1/auth/logout    → cabut token perangkat ini
  * GET  /api/v1/auth/me        → profil + ringkasan
@@ -64,6 +66,68 @@ final class AuthApiController extends ApiController
 
         $profile = Auth::findById((int) $employee['id']);
 
+        $this->ok([
+            'tokens'   => $tokens,
+            'employee' => $this->employeePayload($profile ?? $employee),
+        ]);
+    }
+
+    /** POST /api/v1/auth/google — exchange a verified Google ID token for API tokens. */
+    public function googleLogin(): void
+    {
+        $data = $this->body();
+        $this->validate($data, static function (Validator $v) use ($data): void {
+            $v->required('id_token', 'Google ID token')
+              ->custom(
+                  isset($data['id_token']) && $data['id_token'] !== ''
+                      && (!is_string($data['id_token']) || strlen(trim((string) $data['id_token'])) > 8192),
+                  'id_token',
+                  'Google ID token tidak valid atau terlalu panjang.'
+              );
+        });
+
+        if (!Settings::bool('google_login_enabled', true)) {
+            $this->fail(403, 'Login Google sedang dinonaktifkan.', [], 'GOOGLE_LOGIN_DISABLED');
+        }
+        if (GoogleAuth::clientId() === '') {
+            $this->fail(503, 'Login Google belum dikonfigurasi pada server.', [], 'GOOGLE_LOGIN_UNAVAILABLE');
+        }
+
+        $this->assertLoginThrottle();
+
+        try {
+            $googleProfile = GoogleAuth::verifyIdToken((string) $data['id_token']);
+        } catch (\RuntimeException $e) {
+            // Do not log or return the submitted ID token. The error is limited
+            // to server-side key retrieval / crypto setup details.
+            error_log('[api] Google ID token verification unavailable: ' . $e->getMessage());
+            $this->fail(503, 'Verifikasi Google sedang tidak tersedia. Coba lagi beberapa saat.', [], 'GOOGLE_VERIFICATION_UNAVAILABLE');
+        }
+
+        if ($googleProfile === null) {
+            $this->recordLoginFailure('google');
+            $this->fail(401, 'Token Google tidak valid atau sudah kedaluwarsa.', [], 'INVALID_GOOGLE_TOKEN');
+        }
+
+        $employee = Auth::resolveGoogleEmployee($googleProfile);
+        if ($employee === null) {
+            $this->recordLoginFailure('google');
+            $this->fail(403, 'Email Google belum terhubung dengan karyawan aktif. Hubungi HR.', [], 'GOOGLE_ACCOUNT_NOT_ALLOWED');
+        }
+
+        $tokens = ApiAuth::issue((int) $employee['id'], [
+            'device_name' => (string) ($data['device_name'] ?? ''),
+            'platform'    => (string) ($data['platform'] ?? 'android'),
+            'app_version' => (string) ($data['app_version'] ?? ''),
+        ]);
+
+        Database::update('employees', ['last_login_at' => date('Y-m-d H:i:s')], 'id = ?', [(int) $employee['id']]);
+        Audit::log('api.login_google', 'employee', (int) $employee['id'], [
+            'device'  => substr((string) ($data['device_name'] ?? ''), 0, 80),
+            'version' => substr((string) ($data['app_version'] ?? ''), 0, 30),
+        ]);
+
+        $profile = Auth::findById((int) $employee['id']);
         $this->ok([
             'tokens'   => $tokens,
             'employee' => $this->employeePayload($profile ?? $employee),

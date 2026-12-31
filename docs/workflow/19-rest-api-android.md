@@ -6,7 +6,8 @@
 
 ## 1. Fungsi
 
-* **Autentikasi bearer token**: login, refresh, logout, sesi (`/api/v1/auth/*`).
+* **Autentikasi bearer token**: login kata sandi, login Google native Android
+  (`POST /api/v1/auth/google`), refresh, logout, sesi (`/api/v1/auth/*`).
 * **Profil karyawan lengkap** (`/api/v1/me/profile`): identitas, masa kerja,
   kontrak, penempatan organisasi, atasan langsung, kontak, data pribadi,
   payroll/bank, saldo cuti, dan ringkasan dokumen.
@@ -40,16 +41,31 @@
 
 ### 3.1 Login & sesi
 
+Login kata sandi tetap tersedia:
+
 ```text
 POST /api/v1/auth/login {identifier, password, device_name, platform, app_version}
-        │  401 INVALID_CREDENTIALS bila salah (throttle per IP/identifier)
+        │  401 INVALID_CREDENTIALS bila salah (throttle per IP)
         ▼  200 {tokens:{access_token, refresh_token, expires_at, ...}, employee:{...}}
-Aplikasi menyimpan token di EncryptedSharedPreferences
-        │
-        ├─ access token kedaluwarsa (8 jam) → POST /api/v1/auth/refresh {refresh_token}
-        │      refresh berlaku 30 hari → token baru
-        └─ POST /api/v1/auth/logout → token dicabut (revoked_at)
 ```
+
+Login Google native memakai ID token dari Credential Manager. Backend memverifikasi
+signature RS256/kunci publik Google, `iss`, `aud` (harus cocok dengan Web OAuth
+Client ID server), `exp`, `email_verified`, lalu mencocokkan email dengan karyawan
+aktif yang sama seperti login Google web:
+
+```text
+Android Credential Manager → Google ID token
+        │ POST /api/v1/auth/google {id_token, device_name, platform, app_version}
+        ▼ 200 {tokens:{...}, employee:{...}}  atau 401/403 bila token/akun ditolak
+Aplikasi menyimpan token API HRIS di penyimpanan terenkripsi; ID token Google dibuang
+```
+
+Kedua cara login mengembalikan bentuk respons token/profil yang sama. Access token
+berlaku 8 jam, refresh token 30 hari dan dirotasi saat dipakai. Setelah login,
+`POST /api/v1/auth/refresh {refresh_token}` dan `POST /api/v1/auth/logout` tetap
+sama untuk kedua metode. Instruksi Credential Manager, konfigurasi OAuth, payload,
+dan penanganan error ada di [`../android-google-login.md`](../android-google-login.md).
 
 ### 3.2 Presensi
 

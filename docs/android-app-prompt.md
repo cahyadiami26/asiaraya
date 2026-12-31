@@ -40,7 +40,7 @@ Fitur wajib (sama dengan cakupan Batch 21):
 
 | Hal | Sumber |
 |---|---|
-| Kontrak API (path, field, enum, error) | `docs/openapi.yaml` di repo HRIS (OpenAPI 3.1, 41 path / 45 operasi) |
+| Kontrak API (path, field, enum, error) | `docs/openapi.yaml` di repo HRIS (OpenAPI 3.1, 45 path / 49 operasi) |
 | Perilaku bisnis (geofence, saldo cuti, approval 2 tahap) | kode PHP `app/Core/ApprovalEngine.php`, `app/Models/*` — **jangan diduplikasi di klien**, cukup ikuti aturan server |
 | Design system | `public/assets/css/app.css` (Bab 5 dokumen ini sudah merangkumnya) |
 | Referensi UI mobile | halaman `me/attendance`, `me/schedule`, `me/leave`, `me/payslip`, `login` di web |
@@ -241,16 +241,31 @@ Untuk setiap layar: endpoint, isi, keadaan, dan **kriteria penerimaan**.
 ### S2 — Login
 - Field: **Alamat Server** (bisa dibuka/dilipat; menyimpan `https://hris.asiaraya.co.id`
   sebagai bawaan), **Email / NIK / Username**, **Kata Sandi** (ikon mata),
-  tombol primary navy **Masuk**, tautan kecil “Uji koneksi server”.
-- Endpoint: `POST /api/v1/auth/login`
+  tombol primary navy **Masuk**, tombol **Masuk dengan Google**, dan tautan kecil
+  “Uji koneksi server”.
+- Login kata sandi: `POST /api/v1/auth/login`
   `{identifier, password, device_name, platform:"android", app_version}`.
-- Simpan `access_token`, `refresh_token`, `expires_at`, profil ringkas.
+- Login Google native: gunakan Credential Manager untuk mendapat Google ID token,
+  lalu `POST /api/v1/auth/google`
+  `{id_token, device_name, platform:"android", app_version}`. Gunakan Web OAuth
+  Client ID live sebagai `serverClientId`; jangan pernah memasukkan client secret
+  ke APK. Backend mengembalikan envelope token/profil yang sama seperti login biasa.
+- Detail implementasi Kotlin, konfigurasi Google Cloud, dan error mapping:
+  [`docs/android-google-login.md`](android-google-login.md).
+- Simpan `access_token`, `refresh_token`, `expires_at`, profil ringkas; buang ID
+  token Google setelah request dan jangan log body autentikasi.
 - Error mapping: `401 INVALID_CREDENTIALS` → “Email/NIK atau kata sandi salah.”;
+  `401 INVALID_GOOGLE_TOKEN` → minta login Google ulang;
+  `403 GOOGLE_ACCOUNT_NOT_ALLOWED` → “Akun Google belum terdaftar sebagai karyawan aktif. Hubungi HR.”;
+  `403 GOOGLE_LOGIN_DISABLED` → gunakan login kata sandi;
   `429 TOO_MANY_ATTEMPTS` → “Terlalu banyak percobaan. Coba lagi dalam 1 menit.”;
+  `503 GOOGLE_LOGIN_UNAVAILABLE` → login Google belum dikonfigurasi, gunakan kata sandi;
+  `503 GOOGLE_VERIFICATION_UNAVAILABLE` → “Login Google sementara terganggu. Coba lagi atau gunakan kata sandi.”;
   jaringan gagal → “Server tidak dapat dihubungi. Periksa alamat server & koneksi.”
 - Tampilkan versi aplikasi + versi server (`meta.version`) di bawah.
-- **DoD:** alamat server salah → pesan jelas, tidak crash; login demo berhasil;
-  keyboard `imeAction=Next/Done`, autofill password manager didukung.
+- **DoD:** alamat server salah → pesan jelas, tidak crash; login demo dan login
+  Google karyawan aktif berhasil; keyboard `imeAction=Next/Done`, autofill
+  password manager didukung.
 
 ### S3 — Beranda
 - Endpoint: `GET /api/v1/auth/me` (+ `GET /announcements?per_page=3`,

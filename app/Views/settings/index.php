@@ -41,11 +41,11 @@ $pphMethods = [
                 <?= csrf_field() ?>
                 <div class="flex-col gap-12">
                     <input type="hidden" name="google_login_enabled" value="0">
-                    <label class="checkbox"><input type="checkbox" name="google_login_enabled" value="1" <?= $company['google_login_enabled'] ? 'checked' : '' ?>> <span>Izinkan tombol <b>Masuk dengan Google</b> pada halaman login</span></label>
+                    <label class="checkbox"><input type="checkbox" name="google_login_enabled" value="1" <?= $company['google_login_enabled'] ? 'checked' : '' ?>> <span>Izinkan login Google di web dan aplikasi Android</span></label>
                     <div class="field">
                         <label>Google OAuth Client ID</label>
                         <input class="input" name="google_client_id" maxlength="200" value="<?= e($val('google_client_id', $company['google_client_id'])) ?>" placeholder="1234567890-abc.apps.googleusercontent.com">
-                        <span class="hint">Kosongkan untuk memakai nilai dari <span class="mono">app/config/config.php</span>.</span>
+                        <span class="hint">Gunakan Web OAuth Client ID yang sama dengan <code>serverClientId</code> aplikasi Android. Kosongkan untuk memakai nilai dari <span class="mono">app/config/config.php</span>.</span>
                     </div>
                     <div class="field">
                         <label>Authorized Redirect URI</label>

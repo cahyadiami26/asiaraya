@@ -20,7 +20,9 @@ return [
     'db_username' => 'asiaraya',
     'db_password' => 'ubah-password-ini',
 
-    // Google OAuth SSO (optional). Verified emails must match active employees.email records.
+    // Google OAuth SSO. Use the Google Web OAuth Client ID; Android must use this
+    // same value as its serverClientId so the ID token audience matches the API.
+    // Verified emails must match active employees.email records.
     'google_client_id'     => '',
     'google_client_secret' => '',
     'google_redirect_uri'  => '',           // default: <app_url>/login/google/callback

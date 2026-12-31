@@ -428,6 +428,7 @@ $router->post('/system/reset', [SystemController::class, 'runReset'], ['roles' =
 $api = ['auth' => false, 'csrf' => false];
 
 $router->post('/api/v1/auth/login', [AuthApiController::class, 'login'], $api + ['name' => 'api.login']);
+$router->post('/api/v1/auth/google', [AuthApiController::class, 'googleLogin'], $api + ['name' => 'api.login.google']);
 $router->post('/api/v1/auth/refresh', [AuthApiController::class, 'refresh'], $api + ['name' => 'api.refresh']);
 $router->post('/api/v1/auth/logout', [AuthApiController::class, 'logout'], $api + ['name' => 'api.logout']);
 $router->get('/api/v1/auth/me', [AuthApiController::class, 'me'], $api + ['name' => 'api.me']);
